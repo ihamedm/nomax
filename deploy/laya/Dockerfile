@@ -7,6 +7,9 @@ FROM python:3.12-slim
 
 ARG LAYA_VERSION=v0.4.35
 ARG TORCH_VERSION=2.14.0
+# Keep APT sources on ArvanCloud so any future apt-get install also works from
+# an Iranian VPS. Override APT_MIRROR at build time if needed.
+ARG APT_MIRROR=http://mirror.arvancloud.ir
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -22,6 +25,17 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     LAYA_MAX_LOADED=1 \
     LAYA_THREADS=2 \
     LAYA_IDLE_UNLOAD_SECONDS=0
+
+RUN set -eux; \
+    for sources in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do \
+        [ -f "$sources" ] || continue; \
+        sed -i -E \
+            -e "s|https?://deb.debian.org/debian|${APT_MIRROR}/debian|g" \
+            -e "s|https?://security.debian.org/debian-security|${APT_MIRROR}/debian-security|g" \
+            -e "s|https?://archive.ubuntu.com/ubuntu|${APT_MIRROR}/ubuntu|g" \
+            -e "s|https?://security.ubuntu.com/ubuntu|${APT_MIRROR}/ubuntu|g" \
+            "$sources"; \
+    done
 
 # CPU-only torch keeps the image much smaller than the default Linux wheel,
 # which bundles CUDA. Laya's own dependencies (transformers 5.x, torch 2.14)
