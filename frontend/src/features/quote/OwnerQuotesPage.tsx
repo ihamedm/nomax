@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactElement } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -34,7 +34,7 @@ type Scope = "new" | "archive" | "customers";
 const TABS: Array<{
   value: Scope;
   label: string;
-  icon: (props: { className?: string }) => JSX.Element;
+  icon: (props: { className?: string }) => ReactElement;
 }> = [
   { value: "new", label: "جدید", icon: SparkIcon },
   { value: "customers", label: "مشتریان", icon: UsersIcon },

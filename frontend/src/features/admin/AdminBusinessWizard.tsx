@@ -699,7 +699,7 @@ export function AdminBusinessWizard({
                 maxLength={2000}
                 value={state.description}
                 onChange={(event) => patch({ description: event.target.value })}
-                className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20"
               />
             </Field>
           </section>
@@ -713,7 +713,7 @@ export function AdminBusinessWizard({
                 maxLength={255}
                 value={state.address}
                 onChange={(event) => patch({ address: event.target.value })}
-                className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20"
               />
             </Field>
             <button

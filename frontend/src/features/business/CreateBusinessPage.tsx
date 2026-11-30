@@ -561,7 +561,7 @@ export default function CreateBusinessPage({
               onChange={(event) => patch({ description: event.target.value })}
               placeholder="کسب‌وکار شما چه کاری انجام می‌دهد؟"
               maxLength={2000}
-              className="w-full resize-none rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              className="w-full resize-none rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20"
             />
           </div>
 
@@ -650,7 +650,7 @@ export default function CreateBusinessPage({
                   : "border-slate-300 bg-white hover:border-brand-300",
               )}
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-brand-600 shadow-sm">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-brand-600 shadow-xs">
                 <PinIcon />
               </span>
               <span className="min-w-0 flex-1">
@@ -682,7 +682,7 @@ export default function CreateBusinessPage({
               onBlur={(event) => patch({ address: normalizeAddress(event.target.value) })}
               placeholder="خیابان، کوچه، پلاک..."
               maxLength={255}
-              className="w-full resize-none rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              className="w-full resize-none rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20"
             />
             <p className="mt-1.5 text-[10px] leading-5 text-slate-400">
               آدرس انتخابی از نقشه را می‌توانید ویرایش کنید؛ متن شما جستجوی نقشه را تغییر نمی‌دهد.
@@ -850,7 +850,7 @@ export default function CreateBusinessPage({
               onChange={(event) => patch({ intro: event.target.value.slice(0, MAX_INTRO) })}
               placeholder="مثال: تخفیف ویژه شب یلدا…"
               maxLength={MAX_INTRO}
-              className="w-full resize-none rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              className="w-full resize-none rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20"
             />
           </div>
 

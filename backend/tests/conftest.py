@@ -196,6 +196,8 @@ async def _clean_state(db_engine):
             "bookmarks",
             "business_images",
             "ads",
+            "business_tags",
+            "tags",
         ):
             await connection.execute(sa.text(f"DELETE FROM {table}"))
         await connection.execute(sa.text("DELETE FROM sms_logs"))

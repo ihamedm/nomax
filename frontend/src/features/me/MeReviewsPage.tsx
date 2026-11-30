@@ -121,7 +121,7 @@ function OwnerReviewCard({ review }: { review: OwnerReview }) {
             rows={3}
             maxLength={250}
             placeholder="پاسخ خود را بنویسید..."
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs leading-6 outline-none focus:border-brand-400"
+            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs leading-6 outline-hidden focus:border-brand-400"
           />
           <div className="flex items-center justify-between">
             <span className="text-[10px] text-slate-400">{replyText.length}/250</span>

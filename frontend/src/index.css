@@ -1,6 +1,6 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@config "../tailwind.config.js";
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* Vazirmatn variable (SIL OFL 1.1) — vendored under /public/fonts so the app
    never depends on a font CDN at runtime. See Vazirmatn-OFL.txt. */
@@ -43,6 +43,14 @@
 }
 
 @layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentColor);
+  }
+
   html {
     -webkit-tap-highlight-color: transparent;
   }
@@ -174,8 +182,8 @@
 .admin-shell .px-5 {
   padding-inline: 1rem;
 }
-.admin-shell .space-y-5 > :not([hidden]) ~ :not([hidden]) {
-  margin-top: 1rem;
+.admin-shell .space-y-5 > :not(:last-child) {
+  margin-bottom: 1rem;
 }
 .admin-shell .gap-5 {
   gap: 1rem;
@@ -288,8 +296,9 @@ html.dark {
 .dark .border-slate-300 {
   border-color: #334155;
 }
-.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+.dark .divide-slate-100 > :not(:last-child) {
   border-color: #1e293b;
+  border-bottom-color: #1e293b;
 }
 
 /* Status tints */

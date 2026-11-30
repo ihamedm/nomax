@@ -10,9 +10,9 @@ every working session so the next agent knows what actually runs.
 | Item | Status | Notes |
 |---|---|---|
 | Compose: Postgres/PostGIS + Redis | ✅ | `docker compose up -d`; ports 5433 / 6380 |
-| ArvanCloud S3 + health | ✅ | `S3_*` env in `.env`; `/ready` reports storage; `nomax-public` / `nomax-private` buckets |
+| ArvanCloud S3 + health | ✅ | local Docker uses mounted volumes (no `S3_*` needed); production uses `S3_*` env in `.env.prod`; `/ready` reports storage; `nomax-public` / `nomax-private` buckets |
 | Alembic squashed baseline (`0001`) | ✅ | `alembic upgrade head` + `alembic check`; old `0001`–`0023` chain removed |
-| Response envelope + `/health` + `/ready` | ✅ | `/ready` checks DB, Redis and configured S3, returns 503 when degraded |
+| Response envelope + `/health` + `/ready` | ✅ | `/ready` checks DB, Redis and storage (S3 only when configured), returns 503 when a configured dependency is degraded |
 | Provider boundaries + ADRs | ✅ | `docs/adr/0001-provider-boundaries.md` |
 | Tailwind, RTL, BottomSheet, Toasts | ✅ | `components/ui/*` |
 | Local Vazirmatn + OFL license | ✅ | `public/fonts/*`, preload in `index.html` |
@@ -120,10 +120,10 @@ GlitchTip observability compose. HTTPS is configured for the production domain.
   customers screen lists incoming quote requests; quotes lists the user's
   requests; saved uses the new `bookmarks` table (migration 0016) with a
   save/un-save action on business details.
-- Storage: MinIO removed; development and production both use ArvanCloud S3
-  through boto3 with path-style addressing. Added `/admin/files` for listing,
-  creating and deleting files/folders in the public/private buckets, and a
-  `storage.manage` permission.
+- Storage: MinIO removed; local Docker uses mounted uploads/backups volumes,
+  while production uses ArvanCloud S3 through boto3 with path-style addressing.
+  Added `/admin/files` for listing, creating and deleting files/folders in the
+  public/private buckets when S3 is configured, and a `storage.manage` permission.
 
 ## Post-v1 — Add-business wizard (2026-10-28)
 

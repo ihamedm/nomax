@@ -110,7 +110,7 @@ export function LocationPermissionSheet() {
         <div className="rounded-2xl border border-brand-200 bg-brand-50 p-4 text-center">
           <span
             aria-hidden
-            className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-2xl shadow-sm"
+            className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-2xl shadow-xs"
           >
             📍
           </span>

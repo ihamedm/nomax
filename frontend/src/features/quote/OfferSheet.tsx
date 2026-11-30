@@ -177,7 +177,7 @@ export function OfferSheet({ open, quote, onClose, onSubmitted }: OfferSheetProp
             value={message}
             onChange={(event) => setMessage(event.target.value.slice(0, MAX_MESSAGE))}
             placeholder="زمان مراجعه، گارانتی، شرایط پرداخت…"
-            className="w-full resize-none rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+            className="w-full resize-none rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20"
           />
         </div>
 

@@ -37,7 +37,7 @@ function BannerAd({ ad }: { ad?: AdItem }) {
           {ad?.body || "این فضا برای بنر تبلیغاتی کسب‌وکارها رزرو شده است."}
         </p>
       </div>
-      <span className="shrink-0 rounded-full bg-white px-3 py-1 text-[10px] font-bold text-brand-600 shadow-sm">
+      <span className="shrink-0 rounded-full bg-white px-3 py-1 text-[10px] font-bold text-brand-600 shadow-xs">
         تبلیغ
       </span>
     </div>

@@ -77,7 +77,7 @@ export default function AdminNotificationsPage() {
             value={title}
             maxLength={160}
             onChange={(event) => setTitle(event.target.value)}
-            className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-brand-400"
+            className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-sm outline-hidden focus:border-brand-400"
             placeholder="مثلاً اطلاعیه به‌روزرسانی نومکس"
           />
         </div>
@@ -92,7 +92,7 @@ export default function AdminNotificationsPage() {
             rows={5}
             maxLength={4000}
             onChange={(event) => setBody(event.target.value)}
-            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm leading-6 outline-none focus:border-brand-400"
+            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm leading-6 outline-hidden focus:border-brand-400"
             placeholder="متن پیام برای گیرندگان..."
           />
         </div>
@@ -106,7 +106,7 @@ export default function AdminNotificationsPage() {
               id="notif-audience"
               value={audience}
               onChange={(event) => setAudience(event.target.value)}
-              className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-brand-400"
+              className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-hidden focus:border-brand-400"
             >
               {AUDIENCES.map((item) => (
                 <option key={item.value} value={item.value}>
@@ -124,7 +124,7 @@ export default function AdminNotificationsPage() {
               id="notif-link"
               value={actionUrl}
               onChange={(event) => setActionUrl(event.target.value)}
-              className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-brand-400"
+              className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-sm outline-hidden focus:border-brand-400"
               placeholder="/me/businesses"
               dir="ltr"
             />
@@ -140,7 +140,7 @@ export default function AdminNotificationsPage() {
               id="notif-user"
               value={userId}
               onChange={(event) => setUserId(event.target.value)}
-              className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-xs outline-none focus:border-brand-400"
+              className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-xs outline-hidden focus:border-brand-400"
               placeholder="user UUID"
               dir="ltr"
             />

@@ -96,15 +96,6 @@ docker compose version
 > are an acceptable substitute:
 > `apt-get install -y docker.io docker-compose-v2`.
 
-After you clone the repo (later bootstrap step), point the host's apt and
-Docker pulls at the fast local mirrors, controlled from `.env.prod`
-(`APT_MIRROR_URL`, `APT_MIRROR_SECURITY_URL`, `DOCKER_MIRROR_URL`; Liara
-defaults apply when the variables are omitted):
-
-```bash
-sudo ./deploy/setup-mirrors.sh .env.prod
-```
-
 Timezone, swap and log rotation:
 
 ```bash
@@ -566,9 +557,9 @@ A backup that has never been restored is not a backup.
 | **Build killed (OOM)** | Not enough RAM. Add swap, or `dc build api` / `dc build web` one at a time. |
 | **Wrong client IP in audit logs** | Arvan is in front; see Appendix A. |
 | **`RuntimeError: Form data requires "python-multipart"`** | The container runs an image built before `python-multipart` was added to `pyproject.toml`. Pull and rebuild (see below). |
-| **Build fails: `Temporary failure in name resolution`** | Docker build containers cannot resolve PyPI. See "Build DNS and package mirrors" below. |
+| **Build fails: `Temporary failure in name resolution`** | Docker build containers cannot resolve PyPI. See "Build DNS" below. |
 
-### Build DNS and package mirrors
+### Build DNS
 
 Docker **build** containers do not use the host's resolver: they get the
 resolvers from `/etc/docker/daemon.json`, or Docker's default `8.8.8.8`, which
@@ -609,38 +600,6 @@ dc build api worker
 dc up -d
 ```
 
-If names resolve but downloads still fail or crawl, use a mirror. Both
-Dockerfiles take the registry as a build argument. The Liara PyPI mirror is
-the one verified to serve actual wheels from inside Iran; `runflare` answers
-`402 Payment Required` for every file download, so only its index pages work:
-
-```bash
-printf 'PIP_INDEX_URL=https://package-mirror.liara.ir/repository/pypi/simple\n' >> .env.prod
-printf 'NPM_REGISTRY=https://registry.npmmirror.com\n' >> .env.prod
-dc build api worker web
-```
-
-or one-shot, without touching `.env.prod`:
-
-```bash
-dc build --build-arg PIP_INDEX_URL=https://package-mirror.liara.ir/repository/pypi/simple \
-         --build-arg NPM_REGISTRY=https://registry.npmmirror.com api worker web
-```
-
-The backend installs its build backend (hatchling) in an isolated environment,
-which inherits `PIP_INDEX_URL`, so the mirror is used for that step too.
-
-The backend image also runs `apt-get` (for `postgresql-client`) against Debian,
-so it needs a Debian mirror as well. `DEBIAN_MIRROR_URL` and
-`DEBIAN_MIRROR_SECURITY_URL` default to the Liara mirror; override them in
-`.env.prod` to use another:
-
-```bash
-printf 'DEBIAN_MIRROR_URL=http://linux-mirror.liara.ir/repository/debian\n' >> .env.prod
-printf 'DEBIAN_MIRROR_SECURITY_URL=http://linux-mirror.liara.ir/repository/debian-security\n' >> .env.prod
-dc build api worker
-```
-
 Last resort: build with the host's network namespace, which uses the host
 `resolv.conf`:
 
@@ -657,7 +616,7 @@ then remove it if you prefer.
 ### `python-multipart` on a development machine
 
 The dependency is already declared in `backend/pyproject.toml`
-(`python-multipart>=0.0.9`, added in commit `c5cb655`). The error means the
+(`python-multipart>=0.0.34`, added in commit `c5cb655`). The error means the
 running code predates it:
 
 ```bash

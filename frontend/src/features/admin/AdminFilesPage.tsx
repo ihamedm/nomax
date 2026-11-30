@@ -238,7 +238,7 @@ export default function AdminFilesPage() {
                 className={cn(
                   "rounded-lg px-3 py-1.5 text-xs transition-colors",
                   bucket === value
-                    ? "bg-white font-bold text-slate-900 shadow-sm"
+                    ? "bg-white font-bold text-slate-900 shadow-xs"
                     : "text-slate-500",
                 )}
               >

@@ -131,7 +131,7 @@ export function ReviewSheet({
             rows={4}
             maxLength={300}
             placeholder="تجربه‌تان از این کسب‌وکار را بنویسید..."
-            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm leading-6 outline-none focus:border-brand-400"
+            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm leading-6 outline-hidden focus:border-brand-400"
           />
           <p className="mt-1 text-left text-[10px] text-slate-400" dir="ltr">
             {text.length}/300

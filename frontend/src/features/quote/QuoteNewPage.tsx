@@ -231,7 +231,7 @@ export default function QuoteNewPage() {
               onChange={(event) => patch({ address: event.target.value })}
               placeholder="مثلاً: بهبهان، خیابان شهید بهشتی، کوچه ۴، پلاک ۱۲"
               maxLength={255}
-              className="w-full resize-none rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              className="w-full resize-none rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20"
             />
           </div>
 
@@ -257,7 +257,7 @@ export default function QuoteNewPage() {
                   : "border-slate-300 bg-white hover:border-brand-300",
               )}
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-brand-600 shadow-sm">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-brand-600 shadow-xs">
                 <PinIcon className="h-4 w-4" />
               </span>
               <span className="min-w-0 flex-1">
@@ -358,7 +358,7 @@ export default function QuoteNewPage() {
               }
               placeholder="مثلاً مدل دستگاه، حدود قیمت مورد انتظار یا زمان مناسب مراجعه…"
               maxLength={MAX_DESCRIPTION}
-              className="w-full resize-none rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              className="w-full resize-none rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20"
             />
           </div>
 

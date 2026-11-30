@@ -146,7 +146,7 @@ export function BusinessGallery({ name, images, icon }: BusinessGalleryProps) {
           className="absolute -bottom-16 -right-8 h-48 w-48 rounded-full bg-brand-50/80"
         />
         <div className="relative text-center">
-          <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-white bg-white text-3xl shadow-sm">
+          <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-white bg-white text-3xl shadow-xs">
             {icon || "🏪"}
           </span>
           <p className="mt-3 text-xs text-slate-400">تصویری برای این کسب‌وکار ثبت نشده است.</p>
@@ -198,7 +198,7 @@ export function BusinessGallery({ name, images, icon }: BusinessGalleryProps) {
             <div
               dir="ltr"
               aria-live="polite"
-              className="pointer-events-none absolute left-3 top-3 rounded-full bg-slate-950/55 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-sm"
+              className="pointer-events-none absolute left-3 top-3 rounded-full bg-slate-950/55 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-xs"
             >
               {fa(index + 1)} / {fa(count)}
             </div>
@@ -206,7 +206,7 @@ export function BusinessGallery({ name, images, icon }: BusinessGalleryProps) {
               type="button"
               aria-label="تصویر قبلی"
               onClick={() => goTo(index - 1)}
-              className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/50 bg-white/90 text-slate-800 shadow-sm backdrop-blur transition hover:bg-white"
+              className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/50 bg-white/90 text-slate-800 shadow-xs backdrop-blur transition hover:bg-white"
             >
               <Chevron direction="right" />
             </button>
@@ -214,7 +214,7 @@ export function BusinessGallery({ name, images, icon }: BusinessGalleryProps) {
               type="button"
               aria-label="تصویر بعدی"
               onClick={() => goTo(index + 1)}
-              className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/50 bg-white/90 text-slate-800 shadow-sm backdrop-blur transition hover:bg-white"
+              className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/50 bg-white/90 text-slate-800 shadow-xs backdrop-blur transition hover:bg-white"
             >
               <Chevron direction="left" />
             </button>
@@ -256,7 +256,7 @@ export function BusinessGallery({ name, images, icon }: BusinessGalleryProps) {
                 type="button"
                 aria-label="بستن گالری"
                 onClick={() => setLightboxIndex(null)}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/70"
               >
                 <CloseIcon />
               </button>

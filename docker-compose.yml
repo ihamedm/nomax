@@ -35,12 +35,6 @@ services:
   api:
     build:
       context: ./backend
-      args:
-        # Official repos first; mirrors only when the official host fails.
-        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
-        PIP_FALLBACK_INDEX_URLS: ${PIP_FALLBACK_INDEX_URLS:-}
-        DEBIAN_MIRROR_URL: ${DEBIAN_MIRROR_URL:-}
-        DEBIAN_MIRROR_SECURITY_URL: ${DEBIAN_MIRROR_SECURITY_URL:-}
     container_name: nomax-api
     depends_on:
       db:
@@ -59,26 +53,15 @@ services:
       UPLOAD_DIR: /data/uploads
       BACKUP_DIR: /data/backups
       BACKUP_MAX_UPLOAD_MB: ${BACKUP_MAX_UPLOAD_MB:-512}
-      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      # Local development always uses the mounted uploads/backups volumes.
+      # S3 settings are intentionally not forwarded from .env here.
+      BACKUP_S3_BUCKET: ""
       BACKUP_S3_PREFIX: ${BACKUP_S3_PREFIX:-database-backups}
       BACKUP_KEEP_REMOTE: ${BACKUP_KEEP_REMOTE:-30}
       BACKUP_DAILY_ENABLED: ${BACKUP_DAILY_ENABLED:-true}
       BACKUP_DAILY_HOUR: ${BACKUP_DAILY_HOUR:-3}
       BACKUP_DAILY_MINUTE: ${BACKUP_DAILY_MINUTE:-0}
       BACKUP_TIMEZONE: ${BACKUP_TIMEZONE:-Asia/Tehran}
-      # ArvanCloud S3. Empty credentials in local development fall back to
-      # the nomax_uploads volume; fill them in .env to use S3 for uploads.
-      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-https://s3.ir-thr-at1.arvanstorage.ir}
-      S3_REGION: ${S3_REGION:-ir-thr-at1}
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
-      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
-      S3_BUCKET_PUBLIC: ${S3_BUCKET_PUBLIC:-nomax-public}
-      S3_BUCKET_PRIVATE: ${S3_BUCKET_PRIVATE:-nomax-private}
-      S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
-      S3_ADDRESSING_STYLE: ${S3_ADDRESSING_STYLE:-path}
-      S3_PUBLIC_READ_ACL: ${S3_PUBLIC_READ_ACL:-true}
-      S3_PRESIGN_TTL_SECONDS: ${S3_PRESIGN_TTL_SECONDS:-900}
-      S3_HEALTHCHECK_TTL_SECONDS: ${S3_HEALTHCHECK_TTL_SECONDS:-30}
       GEOCODER_URL: ${GEOCODER_URL:-https://nominatim.openstreetmap.org}
       GEOCODER_USER_AGENT: "${GEOCODER_USER_AGENT:-NOMAX/1.0 (+https://nomax.ir)}"
       GEOCODER_TIMEOUT_SECONDS: ${GEOCODER_TIMEOUT_SECONDS:-8}
@@ -115,12 +98,6 @@ services:
   worker:
     build:
       context: ./backend
-      args:
-        # Official repos first; mirrors only when the official host fails.
-        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
-        PIP_FALLBACK_INDEX_URLS: ${PIP_FALLBACK_INDEX_URLS:-}
-        DEBIAN_MIRROR_URL: ${DEBIAN_MIRROR_URL:-}
-        DEBIAN_MIRROR_SECURITY_URL: ${DEBIAN_MIRROR_SECURITY_URL:-}
     container_name: nomax-worker
     command: ["python", "-m", "app.worker"]
     depends_on:
@@ -135,19 +112,11 @@ services:
       DATABASE_URL: postgresql+asyncpg://nomax:secret@db:5432/nomax
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET: ${JWT_SECRET:-nomax-local-dev-secret-change-me-please-0123456789abcdef}
-      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-https://s3.ir-thr-at1.arvanstorage.ir}
-      S3_REGION: ${S3_REGION:-ir-thr-at1}
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
-      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
-      S3_BUCKET_PUBLIC: ${S3_BUCKET_PUBLIC:-nomax-public}
-      S3_BUCKET_PRIVATE: ${S3_BUCKET_PRIVATE:-nomax-private}
-      S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
-      S3_ADDRESSING_STYLE: ${S3_ADDRESSING_STYLE:-path}
-      S3_PUBLIC_READ_ACL: ${S3_PUBLIC_READ_ACL:-true}
-      S3_PRESIGN_TTL_SECONDS: ${S3_PRESIGN_TTL_SECONDS:-900}
       BACKUP_DIR: /data/backups
       BACKUP_MAX_UPLOAD_MB: ${BACKUP_MAX_UPLOAD_MB:-512}
-      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      # Local development always uses the mounted uploads/backups volumes.
+      # S3 settings are intentionally not forwarded from .env here.
+      BACKUP_S3_BUCKET: ""
       BACKUP_S3_PREFIX: ${BACKUP_S3_PREFIX:-database-backups}
       BACKUP_KEEP_REMOTE: ${BACKUP_KEEP_REMOTE:-30}
       BACKUP_DAILY_ENABLED: ${BACKUP_DAILY_ENABLED:-true}
@@ -185,8 +154,6 @@ services:
     build:
       context: ./frontend
       args:
-        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
-        NPM_FALLBACK_REGISTRY: ${NPM_FALLBACK_REGISTRY:-}
         # Vite inlines these at build time. Without passing them here the
         # Dockerfile's empty ARG defaults mask frontend/.env and the map key
         # is compiled out of the bundle.

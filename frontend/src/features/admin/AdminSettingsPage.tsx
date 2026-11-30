@@ -71,7 +71,7 @@ function Toggle({
       >
         <span
           className={cn(
-            "absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all",
+            "absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-xs transition-all",
             checked ? "right-0.5" : "right-[18px]",
           )}
         />
@@ -116,7 +116,7 @@ function NumberField({
             if (event.target.value === "") onChange(min);
             else if (Number.isFinite(next)) onChange(next);
           }}
-          className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 text-left text-xs font-bold text-slate-800 focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+          className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 text-left text-xs font-bold text-slate-800 focus:border-brand-500 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-brand-500/20"
         />
         <span className="shrink-0 text-[10px] text-slate-400">{suffix}</span>
       </span>
@@ -253,7 +253,7 @@ export default function AdminSettingsPage() {
             onChange={(event) => setTerms(event.target.value)}
             disabled={isLoading}
             rows={9}
-            className="mt-3 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+            className="mt-3 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20"
             placeholder={"تعمیر کولر\nلوله‌کشی\nبرق‌کاری"}
           />
           <div className="mt-3">
@@ -360,7 +360,7 @@ export default function AdminSettingsPage() {
             </div>
           </div>
 
-          <div className="sticky bottom-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white/95 px-3 py-2.5 shadow-sm backdrop-blur">
+          <div className="sticky bottom-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white/95 px-3 py-2.5 shadow-xs backdrop-blur">
             <div className="flex items-center gap-2">
               <Button loading={saveDispatch.isPending} onClick={submitDispatch}>
                 ذخیره استراتژی ارسال

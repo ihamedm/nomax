@@ -631,7 +631,7 @@ export function BusinessDetailPage() {
                 title={saved ? "ذخیره شده" : "ذخیره کسب‌وکار"}
                 onClick={requestSave}
                 className={cn(
-                  "absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full border shadow-sm backdrop-blur transition disabled:opacity-60",
+                  "absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full border shadow-xs backdrop-blur transition disabled:opacity-60",
                   saved
                     ? "border-brand-600 bg-brand-600 text-white"
                     : "border-white/60 bg-white/90 text-slate-700 hover:border-brand-200 hover:text-brand-700",
@@ -1128,7 +1128,7 @@ export function BusinessDetailPage() {
                   rows={3}
                   maxLength={300}
                   placeholder="مثلاً: شنبه‌ها تعطیل است..."
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm leading-6 outline-none focus:border-brand-400"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm leading-6 outline-hidden focus:border-brand-400"
                 />
                 <p className="mt-1 text-left text-[10px] text-slate-400" dir="ltr">
                   {noteDraft.length}/300

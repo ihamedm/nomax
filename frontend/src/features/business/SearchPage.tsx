@@ -458,7 +458,7 @@ export function SearchPage() {
               onClick={() => setView("list")}
               className={cn(
                 "rounded-full px-3 py-1 text-[11px]",
-                view === "list" ? "bg-white font-bold text-slate-900 shadow-sm" : "text-slate-500",
+                view === "list" ? "bg-white font-bold text-slate-900 shadow-xs" : "text-slate-500",
               )}
             >
               فهرست
@@ -468,7 +468,7 @@ export function SearchPage() {
               onClick={() => setView("map")}
               className={cn(
                 "rounded-full px-3 py-1 text-[11px]",
-                view === "map" ? "bg-white font-bold text-slate-900 shadow-sm" : "text-slate-500",
+                view === "map" ? "bg-white font-bold text-slate-900 shadow-xs" : "text-slate-500",
               )}
             >
               نقشه

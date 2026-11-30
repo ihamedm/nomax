@@ -16,8 +16,8 @@ swapped without touching feature code.
 ### Object storage
 
 - `StorageBackend` interface with `put`, `get_presigned_url`, `delete`.
-- Development and production: ArvanCloud S3 (S3-compatible, path-style).
-  Unit tests and unconfigured local runs fall back to local disk.
+- Production: ArvanCloud S3 (S3-compatible, path-style). Local Docker runs use
+  mounted volumes; tests and unconfigured local runs fall back to local disk.
 - Two buckets: `nomax-public` (business images, ads) and `nomax-private`
   (license scans). License keys are never serialized in public responses;
   admins receive short-lived presigned URLs.

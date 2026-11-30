@@ -12,8 +12,8 @@ and Docker/production deploy.
 - **Account tabs:** home, my business, customers (new requests / accepted customers / archive), quotes, and saved bookmarks.
 - **Admin dashboard:** <http://localhost:8080/admin> (Docker) or <http://localhost:5175/admin> (Vite dev)
 - **Analytics dashboard:** <http://localhost:8080/admin/analytics> (General / Quotes / Market / Businesses / Map / Logs tabs; requires `stats.read`)
-- **S3 file manager:** <http://localhost:8080/admin/files> (requires `storage.manage` and Arvan S3 credentials; files can be copied as public or temporary private links)
-- **Database backups:** <http://localhost:8080/admin/backups> (superadmin only; gzip-compressed SQL backups, automatic 03:00 Tehran dump, private Arvan S3 archive with 30-version retention, restore with automatic safety backup)
+- **S3 file manager:** <http://localhost:8080/admin/files> (requires `storage.manage` and Arvan S3 credentials; disabled in the default local stack; files can be copied as public or temporary private links)
+- **Database backups:** <http://localhost:8080/admin/backups> (superadmin only; gzip-compressed SQL backups, automatic 03:00 Tehran dump, local volume archive in development / private Arvan S3 archive in production with 30-version retention, restore with automatic safety backup)
 - **Theme:** light/dark switch in the app drawer (and admin header); the choice is saved locally.
 - Current status and next phase: [`docs/roadmap-status.md`](docs/roadmap-status.md)
 - Provider decisions: [`docs/adr/0001-provider-boundaries.md`](docs/adr/0001-provider-boundaries.md)
@@ -21,29 +21,26 @@ and Docker/production deploy.
 
 ## Stack
 
-- **Backend:** FastAPI, async SQLAlchemy 2.0, PostgreSQL + PostGIS, Redis, Alembic
-- **Frontend:** React 18, TypeScript, Vite, Tailwind, local Vazirmatn
+- **Backend:** FastAPI, async SQLAlchemy 2.1, PostgreSQL + PostGIS, Redis, Alembic
+- **Frontend:** React 19, TypeScript, Vite, Tailwind, local Vazirmatn
 - **SMS/OTP:** Mellipayamak shared-service pattern in production; console + admin
   dashboard in development
-- **Storage:** ArvanCloud S3 (S3-compatible) in development and production; dashboard file manager
+- **Storage:** local uploads/backups volumes in development; optional ArvanCloud S3 (S3-compatible) in production; dashboard file manager when S3 is configured
 - **Push:** native Android via an Iranian provider; **no web push / VAPID**
 - **Maps:** Iranian provider (Phase 2)
 - **Jobs:** Redis Streams message broker + Postgres durable schedule/outbox; `app.worker` handles quote retries and the daily database backup
 
 ## Local setup
 
-Requirements: Python 3.11+, Node 20+, Docker + Docker Compose.
+Requirements: Python 3.11+, Node 22.22.2+ (Node 24 LTS recommended), Docker + Docker Compose.
 
 ```bash
 # 1. Postgres (PostGIS) + Redis on 5433 / 6380
 docker compose up -d
 
-# Object storage uses ArvanCloud S3. Create `nomax-public` and `nomax-private`
-# buckets, then put S3_ACCESS_KEY / S3_SECRET_KEY (and bucket names) from your
-# ArvanCloud object-storage account in `.env`, and recreate the stack. Make the
-# public bucket publicly readable or put a CDN in front of it (S3_PUBLIC_URL).
-# Without credentials, local uploads fall back to the nomax_uploads volume and
-# /ready reports storage as not_configured.
+# No object-storage credentials are needed for local Docker. Uploads and
+# backups stay in the nomax_uploads / nomax_backups volumes, and S3_* values
+# in .env are deliberately ignored by docker-compose.yml.
 
 # 2. Backend
 cd backend
@@ -115,7 +112,7 @@ live codes at <http://localhost:8080/admin/dev-otps>.
 | Banners & ads | `/admin/ads` | `ad.manage`; shared modular data table + CRUD |
 | Settings | `/admin/settings` | `admin.settings.manage`; trending search terms and the quote dispatch strategy (`?tab=dispatch`) |
 | All remaining models | `/admin/data` | superadmin only; generic paginated CRUD over remaining tables |
-| Database backup & restore | `/admin/backups` | superadmin only; create/list/download/delete gzip-compressed SQL backups, automatic daily dump, private Arvan S3 archive (last 30), upload `.sql`/`.sql.gz` or select a backup and restore it with a safety snapshot |
+| Database backup & restore | `/admin/backups` | superadmin only; create/list/download/delete gzip-compressed SQL backups, automatic daily dump, local volume archive in development / private Arvan S3 archive in production (last 30), upload `.sql`/`.sql.gz` or select a backup and restore it with a safety snapshot |
 | Dev OTP viewer | `/admin/dev-otps` | superadmin, non-production only |
 
 The analytics dashboard reads from two purpose-built event tables:
@@ -309,11 +306,13 @@ business gallery limit. SMS uses the console provider in development and the
 Mellipayamak shared-service pattern in production: production **must** set
 `SMS_PROVIDER=mellipayamak` plus `SMS_USERNAME`/`SMS_PASSWORD`/`SMS_OTP_BODY_ID`,
 because the API never returns OTP codes when `APP_ENV=production` (a missing
-provider means nobody can log in, not an open door). Object storage uses
-ArvanCloud S3. Fill `S3_ACCESS_KEY` and `S3_SECRET_KEY` in `.env`; `/ready`
-reports the S3 connectivity state and the dashboard file manager
-(`/admin/files`) needs the `storage.manage` permission. Without credentials,
-uploads fall back to local disk for tests.
+provider means nobody can log in, not an open door). The default local Docker
+stack ignores `S3_*` and `BACKUP_S3_*` values from `.env`: uploads and backups
+stay in the mounted volumes, and `/ready` reports storage as `not_configured`.
+Production (and running the backend outside Compose with S3 enabled) uses
+ArvanCloud S3: fill `S3_ACCESS_KEY` and `S3_SECRET_KEY` in the production env
+or backend `.env`; `/ready` reports S3 connectivity and the dashboard file
+manager (`/admin/files`) needs the `storage.manage` permission.
 
 Production deploy on an Ubuntu VPS behind ArvanCloud CDN, including DNS/TLS
 ordering and CDN cache rules: [`docs/deploy-biznestly.md`](docs/deploy-biznestly.md).
@@ -341,14 +340,15 @@ future development:
   request and see sidecar health, rule hits, raw Laya probabilities, threshold
   decisions, a direct model probe and tuning hints.
 
-Database backups use the same Arvan credentials. Manual and automatic dumps
-are gzipped into `S3_BUCKET_PRIVATE` (or `BACKUP_S3_BUCKET`) under
-`BACKUP_S3_PREFIX` and only the newest `BACKUP_KEEP_REMOTE` (default 30) are
-kept. The worker creates the automatic dump every day at
-`BACKUP_DAILY_HOUR:BACKUP_DAILY_MINUTE` in `BACKUP_TIMEZONE` (03:00 Tehran by
-default) and catches up after a restart. New local backups are created as
-`.sql.gz`; the same archive is copied to S3. Restore decompresses it to a
-temporary plain-SQL file, and legacy `.sql` backups remain supported. Backups
+Database backups stay in the local `nomax_backups` volume by default. When S3
+is configured (production), manual and automatic dumps are gzipped into
+`S3_BUCKET_PRIVATE` (or `BACKUP_S3_BUCKET`) under `BACKUP_S3_PREFIX` and only
+the newest `BACKUP_KEEP_REMOTE` (default 30) are kept. The worker creates the
+automatic dump every day at `BACKUP_DAILY_HOUR:BACKUP_DAILY_MINUTE` in
+`BACKUP_TIMEZONE` (03:00 Tehran by default) and catches up after a restart.
+New local backups are created as `.sql.gz`; the same archive is copied to S3
+when configured. Restore decompresses it to a temporary plain-SQL file, and
+legacy `.sql` backups remain supported. Backups
 are never exposed publicly.
 
 User business images are processed before storage: the browser optionally

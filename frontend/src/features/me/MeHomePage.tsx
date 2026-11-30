@@ -152,7 +152,7 @@ function DashboardRow({ to, title, description, icon, badge, onClick }: Dashboar
   );
 
   const className =
-    "group flex items-center gap-3 rounded-2xl px-3 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/30";
+    "group flex items-center gap-3 rounded-2xl px-3 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500/30";
 
   if (to) {
     return (

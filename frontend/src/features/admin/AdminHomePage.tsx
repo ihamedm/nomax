@@ -220,7 +220,7 @@ function StatCard({
   sparkColor?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-3.5 transition-shadow hover:shadow-sm">
+    <div className="rounded-2xl border border-slate-200 bg-white p-3.5 transition-shadow hover:shadow-xs">
       <div className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-slate-500">
           <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-lg text-xs", accent)}>
@@ -513,7 +513,7 @@ export function AdminHomePage() {
                     className={cn(
                       "rounded-full px-2.5 py-1 font-medium transition-colors",
                       days === option.value
-                        ? "bg-white text-slate-900 shadow-sm"
+                        ? "bg-white text-slate-900 shadow-xs"
                         : "text-slate-500 hover:text-slate-700",
                     )}
                   >

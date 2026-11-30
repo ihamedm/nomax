@@ -505,7 +505,7 @@ export function AdminUsersPage() {
                 onChange={(event) =>
                   updateParams({ role: event.target.value || null, page: null })
                 }
-                className="h-11 w-56 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                className="h-11 w-56 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20"
               >
                 <option value="">همه نقش‌ها</option>
                 <option value="customer">مشتری</option>
@@ -524,7 +524,7 @@ export function AdminUsersPage() {
                 onChange={(event) =>
                   updateParams({ trash: event.target.value === "trash" ? "1" : null, page: null })
                 }
-                className="h-11 w-44 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                className="h-11 w-44 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20"
               >
                 <option value="">کاربران فعال</option>
                 <option value="trash">سبد حذف‌شده‌ها</option>
@@ -540,7 +540,7 @@ export function AdminUsersPage() {
                 onChange={(event) =>
                   updateParams({ verified: event.target.value || null, page: null })
                 }
-                className="h-11 w-48 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                className="h-11 w-48 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20"
               >
                 <option value="">همه کاربران</option>
                 <option value="verified">تأییدشده</option>
@@ -616,7 +616,7 @@ export function AdminUsersPage() {
                 onChange={(event) =>
                   setForm((current) => ({ ...current, role: event.target.value as Role }))
                 }
-                className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:bg-slate-50 disabled:text-slate-400"
+                className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20 disabled:bg-slate-50 disabled:text-slate-400"
               >
                 {ROLES.map((item) => (
                   <option key={item} value={item}>
@@ -799,7 +799,7 @@ export function AdminUsersPage() {
                 onChange={(event) =>
                   setNewForm((current) => ({ ...current, role: event.target.value as Role }))
                 }
-                className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20"
               >
                 {ROLES.map((item) => (
                   <option key={item} value={item}>

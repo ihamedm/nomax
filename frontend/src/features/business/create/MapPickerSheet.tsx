@@ -339,7 +339,7 @@ export function MapPickerSheet({
               }
             }}
             placeholder="جستجوی آدرس..."
-            className="h-12 w-full rounded-2xl bg-slate-100 pr-12 pl-12 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#12b886]/40"
+            className="h-12 w-full rounded-2xl bg-slate-100 pr-12 pl-12 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#12b886]/40"
           />
           {query && (
             <button

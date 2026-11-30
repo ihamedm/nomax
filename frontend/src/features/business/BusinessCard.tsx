@@ -43,7 +43,7 @@ export function BusinessCard({ business }: { business: BusinessListItem }) {
             )}
           </div>
           {business.is_verified && (
-            <span className="mt-1 whitespace-nowrap rounded-full bg-brand-600 px-1.5 py-0.5 text-[7px] font-bold leading-3 text-white shadow-sm">
+            <span className="mt-1 whitespace-nowrap rounded-full bg-brand-600 px-1.5 py-0.5 text-[7px] font-bold leading-3 text-white shadow-xs">
               تایید هویت شده
             </span>
           )}

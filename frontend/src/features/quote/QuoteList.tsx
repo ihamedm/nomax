@@ -47,7 +47,7 @@ function Countdown({ expiresAt }: { expiresAt?: string | null }) {
 function ActiveQuoteCard({ quote }: { quote: Quote }) {
   const accepted = quote.accepted_offer;
   return (
-    <article className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+    <article className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs">
       <div className="space-y-3 p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">

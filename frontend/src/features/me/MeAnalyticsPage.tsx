@@ -90,7 +90,7 @@ export default function MeAnalyticsPage() {
                     onClick={() => setRange(option)}
                     className={cn(
                       "rounded-full px-3 py-1 text-[11px] font-bold transition",
-                      range === option ? "bg-white text-slate-900 shadow-sm" : "text-slate-500",
+                      range === option ? "bg-white text-slate-900 shadow-xs" : "text-slate-500",
                     )}
                   >
                     {fa(option)} روز

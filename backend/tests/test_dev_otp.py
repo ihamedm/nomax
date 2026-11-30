@@ -8,6 +8,21 @@ def _auth(token: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
+def _route_paths(routes) -> set[str]:
+    """Collect paths from both flat routes and FastAPI's included routers."""
+    paths: set[str] = set()
+    for route in routes:
+        candidates = getattr(route, "effective_candidates", None)
+        if candidates is not None:
+            for candidate in candidates():
+                path = getattr(candidate, "path", None)
+                if path:
+                    paths.add(path)
+        elif getattr(route, "path", None):
+            paths.add(route.path)
+    return paths
+
+
 @pytest.mark.asyncio
 async def test_customer_cannot_read_dev_otps(client, create_user):
     customer = await create_user("9120000001")
@@ -60,10 +75,10 @@ async def test_dev_otp_endpoints_hidden_in_production(monkeypatch):
     from app.main import create_app
 
     monkeypatch.setattr(settings, "APP_ENV", "production")
-    paths = {route.path for route in create_app().routes}
+    paths = _route_paths(create_app().routes)
     assert "/api/v1/admin/dev/otps" not in paths
 
     monkeypatch.setattr(settings, "DEV_OTP_ENABLED", False)
     monkeypatch.setattr(settings, "APP_ENV", "local")
-    paths = {route.path for route in create_app().routes}
+    paths = _route_paths(create_app().routes)
     assert "/api/v1/admin/dev/otps" not in paths

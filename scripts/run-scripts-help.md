@@ -49,6 +49,49 @@ docker compose -f docker-compose.prod.yml exec api \
   python /tmp/clear_business_descriptions.py --yes    # apply
 ```
 
+### Re-categorize businesses stuck in «سایر» with Laya
+
+Finds every non-deleted business whose category is «سایر» and asks Laya for a
+subcategory using **only the business title** (imported rows usually have no
+description). A row is moved only when the predicted subcategory is a real
+subcategory and passes the confidence/margin checks; otherwise it stays in
+«سایر».
+
+Laya must be enabled for this run: start the `laya` profile and set
+`LAYA_ENABLED=true`, or pass `--force-laya` (with `--laya-base-url` if needed).
+Always run the dry run first and inspect the JSONL report.
+
+```bash
+docker compose -f docker-compose.prod.yml cp \
+  scripts/reassign_other_category_with_laya.py api:/tmp/
+
+# If LAYA_ENABLED is false, add --force-laya to the commands below.
+
+# Dry run: classify a small batch, change nothing
+docker compose -f docker-compose.prod.yml exec api \
+  python /tmp/reassign_other_category_with_laya.py \
+    --limit 20 --report /tmp/other-reassign-dry.jsonl
+
+# Apply, keeping a separate audit report
+docker compose -f docker-compose.prod.yml exec api \
+  python /tmp/reassign_other_category_with_laya.py \
+    --yes --report /tmp/other-reassign-apply.jsonl
+
+# Copy the report out of the container for review
+docker compose -f docker-compose.prod.yml cp \
+  api:/tmp/other-reassign-apply.jsonl ./other-reassign-apply.jsonl
+```
+
+Useful options: `--min-subcategory-confidence 0.65` to be stricter (default
+0.55), `--min-margin 0.15` for a clearer winner (default 0.10), `--no-rules` for
+raw Laya decisions, `--status approved` to limit the batch, and `--offset` to
+sample a later slice in a dry run. For the full apply, run without
+`--limit`: accepted rows leave «سایر», while skipped rows remain and are
+re-checked on the next full run. The script skips rows with pending owner
+changes unless `--include-pending` is passed. It does not rewrite tags; use the
+CMS subcategory tag-sync action afterwards if you want the new subcategory's
+standard tags attached.
+
 ### Import Behbahan businesses
 
 Needs the CSV/image bundle on the VPS. Copy it into the container first, then
