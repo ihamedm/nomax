@@ -1,11 +1,12 @@
 # Laya is kept in its own image so the API and worker never install PyTorch.
 # Built from the upstream self-hosted source (github.com/NandhaKishorM/laya) at
 # a pinned release instead of the published wheel, so this deployment runs its
-# own copy of the decision engine. The model is downloaded on first start and
-# cached in /data/huggingface.
+# own copy of the decision engine. LAYA_PRELOAD=1 builds the checkpoint at
+# startup and LAYA_IDLE_UNLOAD_SECONDS=0 keeps it resident between calls; the
+# weights are cached in /data/huggingface.
 FROM python:3.12-slim
 
-ARG LAYA_VERSION=v0.4.35
+ARG LAYA_VERSION=v0.5.7
 ARG TORCH_VERSION=2.14.0
 # Keep APT sources on ArvanCloud so any future apt-get install also works from
 # an Iranian VPS. Override APT_MIRROR at build time if needed.
@@ -38,8 +39,8 @@ RUN set -eux; \
     done
 
 # CPU-only torch keeps the image much smaller than the default Linux wheel,
-# which bundles CUDA. Laya's own dependencies (transformers 5.x, torch 2.14)
-# are resolved by the source install below.
+# which bundles CUDA. Laya's own dependencies (transformers 5.x, vegaml 0.20+,
+# torch 2.14) are resolved by the source install below.
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install "torch==${TORCH_VERSION}" --index-url https://download.pytorch.org/whl/cpu \
     && pip install "laya[serve] @ https://github.com/NandhaKishorM/laya/archive/refs/tags/${LAYA_VERSION}.tar.gz"

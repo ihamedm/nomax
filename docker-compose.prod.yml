@@ -166,10 +166,20 @@ services:
     environment:
       LAYA_API_KEY: ${LAYA_API_KEY:-}
       LAYA_THREADS: ${LAYA_THREADS:-2}
+      # Keep the checkpoint resident. These match the image defaults, but are
+      # explicit here so a compose override cannot leave Laya loading weights
+      # on every request or evicting them while a batch is running.
+      LAYA_PRELOAD: "1"
+      LAYA_MODELS: multilingual
+      LAYA_DEFAULT_MODEL: multilingual
+      LAYA_MAX_LOADED: "1"
+      LAYA_IDLE_UNLOAD_SECONDS: "0"
     volumes:
       - laya_models:/data/huggingface
     expose:
       - "8000"
+    # This is liveness only; /health reports `loaded` only to an authenticated
+    # caller. The reassign script verifies the resident checkpoint itself.
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 30s

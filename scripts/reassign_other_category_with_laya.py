@@ -19,6 +19,18 @@ Laya must be enabled (``LAYA_ENABLED=true``) or forced for the run with
 ``--force-laya``. If the sidecar lives at a different address, pass
 ``--laya-base-url``.
 
+Before the first row the script probes ``/health`` (with the API key, if set) and
+checks that the configured checkpoint is actually resident. ``/health`` status
+alone is only liveness; the ``loaded`` list is what proves the model is in
+memory. A missing checkpoint aborts the run instead of silently producing
+``unavailable`` for hundreds of rows.
+
+Laya serves inference with a single worker and admits at most
+``LAYA_MAX_CONCURRENT`` requests (503 when full). This script is sequential, but
+``--delay-seconds`` puts a gap between businesses and ``--retry-unavailable``
+retries a transient failure with backoff. Use ``--laya-timeout`` if CPU
+inference occasionally exceeds the API's 8 second default.
+
 Why title only
 --------------
 The imported businesses usually have no description. This script passes
@@ -66,6 +78,9 @@ from app.services import category_suggestions, map_cache
 
 DEFAULT_MIN_SUBCATEGORY_CONFIDENCE = 0.55
 DEFAULT_MIN_MARGIN = 0.10
+DEFAULT_DELAY_SECONDS = 0.25
+DEFAULT_RETRY_DELAY_SECONDS = 1.0
+DEFAULT_RETRY_UNAVAILABLE = 2
 
 
 def _parse_statuses(raw: str | None) -> list[BusinessStatus]:
@@ -90,6 +105,61 @@ def _validate_unit_interval(name: str, value: float) -> float:
     if not 0.0 <= value <= 1.0:
         raise SystemExit(f"{name} must be between 0 and 1")
     return value
+
+
+async def _laya_readiness() -> tuple[bool, bool, str]:
+    """Return (usable, verified_loaded, message).
+
+    ``/health`` status is only liveness. The ``loaded`` list is the proof that
+    the checkpoint is resident, so a server that answers but has not loaded the
+    configured model is treated as not ready for a batch.
+    """
+    try:
+        health = await category_suggestions._laya_health()
+    except Exception as exc:  # noqa: BLE001 - report instead of crashing
+        return False, False, f"health probe failed: {exc}"
+    status = health.get("status")
+    message = (
+        f"health={status} http={health.get('http_status')} "
+        f"latency_ms={health.get('latency_ms')}"
+    )
+    if status != "ok":
+        return False, False, f"{message}; error={health.get('error')}"
+    detail = health.get("detail")
+    if not isinstance(detail, dict) or "loaded" not in detail:
+        # Laya hides this detail from unauthenticated callers. We send the
+        # bearer when one is configured, so this means the loaded list is not
+        # visible (wrong key, or an older sidecar); do not claim it is verified.
+        return True, False, f"{message}; loaded checkpoints not exposed"
+    loaded = detail.get("loaded") or []
+    model = settings.LAYA_MODEL
+    if model in loaded:
+        return True, True, (
+            f"{message}; loaded={loaded}, device={detail.get('device')}"
+        )
+    return False, False, (
+        f"{message}; configured model {model!r} is not resident "
+        f"(loaded={loaded})"
+    )
+
+
+async def _laya_health_detail() -> str:
+    """Short health snapshot for an audit record when a call is unavailable."""
+    try:
+        health = await category_suggestions._laya_health()
+    except Exception as exc:  # noqa: BLE001 - report instead of crashing
+        return f"health probe failed: {exc}"
+    detail = health.get("detail")
+    if isinstance(detail, dict):
+        detail = json.dumps(detail, ensure_ascii=False)
+    parts = [
+        f"health={health.get('status')}",
+        f"http={health.get('http_status')}",
+        f"error={health.get('error')}",
+    ]
+    if detail:
+        parts.append(f"detail={detail}")
+    return " ".join(parts)[:1000]
 
 
 async def _load_other_category(session) -> Category:
@@ -283,6 +353,8 @@ async def run(args: argparse.Namespace) -> int:
         settings.LAYA_API_KEY = args.laya_api_key
     if args.laya_model:
         settings.LAYA_MODEL = args.laya_model
+    if args.laya_timeout is not None:
+        settings.LAYA_TIMEOUT_SECONDS = args.laya_timeout
 
     statuses = _parse_statuses(args.status)
     min_confidence = _validate_unit_interval(
@@ -294,6 +366,27 @@ async def run(args: argparse.Namespace) -> int:
         if args.rules_enabled is None
         else args.rules_enabled
     )
+
+    if not args.skip_health_check:
+        usable, verified, message = await _laya_readiness()
+        print(f"Laya readiness: {message}")
+        if not usable:
+            print(
+                "error: Laya is not ready. Start the laya profile, wait for "
+                "the checkpoint to load, and check `docker compose logs laya`. "
+                "Pass --skip-health-check only if you intentionally want to "
+                "run against a cold sidecar.",
+                file=sys.stderr,
+            )
+            return 1
+        if not verified:
+            print(
+                "warning: could not verify the resident checkpoint from "
+                "/health (wrong API key, or an older sidecar). The batch will "
+                "continue, but 'unavailable' rows will include a health "
+                "snapshot in the report.",
+                file=sys.stderr,
+            )
 
     report_file = None
     if args.report:
@@ -339,28 +432,54 @@ async def run(args: argparse.Namespace) -> int:
             )
 
             for index, row in enumerate(rows, start=1):
+                # Laya runs one forward pass at a time on a single worker. Space
+                # out businesses so a long batch does not compete with admin UI
+                # suggestions or heat up the CPU between calls.
+                if index > 1 and args.delay_seconds > 0:
+                    await asyncio.sleep(args.delay_seconds)
+
                 started = time.perf_counter()
                 result: dict = {"status": "error", "suggestions": []}
-                try:
-                    result = await category_suggestions.suggest_category(
-                        session,
-                        title=row.name,
-                        description=None,
-                        rules_enabled=effective_rules,
-                    )
-                except Exception as exc:  # noqa: BLE001 - keep the batch alive
+                fatal_error: Exception | None = None
+                attempts = args.retry_unavailable + 1
+                for attempt in range(1, attempts + 1):
+                    try:
+                        result = await category_suggestions.suggest_category(
+                            session,
+                            title=row.name,
+                            description=None,
+                            rules_enabled=effective_rules,
+                        )
+                    except Exception as exc:  # noqa: BLE001 - keep the batch alive
+                        fatal_error = exc
+                        break
+                    if (
+                        result.get("status") == "unavailable"
+                        and attempt < attempts
+                    ):
+                        if not args.quiet:
+                            print(
+                                f"[{index}/{total}] Laya unavailable on "
+                                f"attempt {attempt}/{attempts}; retrying in "
+                                f"{args.retry_delay_seconds:g}s"
+                            )
+                        await asyncio.sleep(args.retry_delay_seconds)
+                        continue
+                    break
+
+                if fatal_error is not None:
                     errors += 1
                     processed += 1
                     await session.rollback()
                     print(
-                        f"[{index}/{total}] ERROR  {row.name}: {exc}",
+                        f"[{index}/{total}] ERROR  {row.name}: {fatal_error}",
                         file=sys.stderr,
                     )
                     if report_file is not None:
                         record = _record(
                             row=row,
                             decision="error",
-                            reason=str(exc),
+                            reason=str(fatal_error),
                             suggestion=None,
                             margin=None,
                             result=result,
@@ -383,17 +502,25 @@ async def run(args: argparse.Namespace) -> int:
                         break
                     continue
 
+                health_detail: str | None = None
                 if result.get("status") == "unavailable":
+                    health_detail = await _laya_health_detail()
                     unavailable_count += 1
                     consecutive_unavailable += 1
                     if consecutive_unavailable >= args.max_unavailable:
                         print(
                             "Laya returned 'unavailable' repeatedly; aborting. "
+                            f"Last health: {health_detail}\n"
                             "Check LAYA_BASE_URL and the laya sidecar logs.",
                             file=sys.stderr,
                         )
                         aborted = True
                         break
+                    if not args.quiet:
+                        print(
+                            f"[{index}/{total}] Laya unavailable. "
+                            f"Health: {health_detail}"
+                        )
                 else:
                     consecutive_unavailable = 0
 
@@ -453,6 +580,8 @@ async def run(args: argparse.Namespace) -> int:
                 )
                 record["accepted"] = accepted
                 record["elapsed_ms"] = elapsed_ms
+                if health_detail is not None:
+                    record["laya_health"] = health_detail
                 if report_file is not None:
                     report_file.write(json.dumps(record, ensure_ascii=False) + "\n")
                     report_file.flush()
@@ -613,6 +742,50 @@ def main(argv: list[str] | None = None) -> int:
         help="override LAYA_MODEL for this run (default: multilingual)",
     )
     parser.add_argument(
+        "--laya-timeout",
+        type=float,
+        default=None,
+        help=(
+            "override LAYA_TIMEOUT_SECONDS for this run; raise it if slow CPU "
+            "inference makes calls time out"
+        ),
+    )
+    parser.add_argument(
+        "--skip-health-check",
+        action="store_true",
+        help=(
+            "skip the startup check that the configured checkpoint is resident "
+            "(not recommended for a long batch)"
+        ),
+    )
+    parser.add_argument(
+        "--delay-seconds",
+        type=float,
+        default=DEFAULT_DELAY_SECONDS,
+        help=(
+            "wait this long between businesses "
+            f"(default {DEFAULT_DELAY_SECONDS}); 0 disables it"
+        ),
+    )
+    parser.add_argument(
+        "--retry-unavailable",
+        type=int,
+        default=DEFAULT_RETRY_UNAVAILABLE,
+        help=(
+            "retry a transient 'unavailable' answer this many times before "
+            f"counting it (default {DEFAULT_RETRY_UNAVAILABLE})"
+        ),
+    )
+    parser.add_argument(
+        "--retry-delay-seconds",
+        type=float,
+        default=DEFAULT_RETRY_DELAY_SECONDS,
+        help=(
+            "wait this long before each retry "
+            f"(default {DEFAULT_RETRY_DELAY_SECONDS})"
+        ),
+    )
+    parser.add_argument(
         "--report",
         default=None,
         help="write a JSONL audit report to this path (overwritten if it exists)",
@@ -644,6 +817,12 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--max-unavailable must be at least 1")
     if args.max_errors < 1:
         parser.error("--max-errors must be at least 1")
+    if args.retry_unavailable < 0:
+        parser.error("--retry-unavailable must be 0 or more")
+    if args.delay_seconds < 0 or args.retry_delay_seconds < 0:
+        parser.error("delay values must be 0 or more")
+    if args.laya_timeout is not None and args.laya_timeout <= 0:
+        parser.error("--laya-timeout must be greater than 0")
     return asyncio.run(run(args))
 
 

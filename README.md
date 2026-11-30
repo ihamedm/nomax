@@ -16,6 +16,7 @@ and Docker/production deploy.
 - **Database backups:** <http://localhost:8080/admin/backups> (superadmin only; gzip-compressed SQL backups, automatic 03:00 Tehran dump, local volume archive in development / private Arvan S3 archive in production with 30-version retention, restore with automatic safety backup)
 - **Theme:** light/dark switch in the app drawer (and admin header); the choice is saved locally.
 - Current status and next phase: [`docs/roadmap-status.md`](docs/roadmap-status.md)
+- Periodic update checklist: [`docs/update-checklist.md`](docs/update-checklist.md)
 - Provider decisions: [`docs/adr/0001-provider-boundaries.md`](docs/adr/0001-provider-boundaries.md)
 - Auth/RBAC decisions: [`docs/adr/0002-auth-rbac-dev-otp.md`](docs/adr/0002-auth-rbac-dev-otp.md)
 
@@ -325,7 +326,7 @@ future development:
 
 - The API does not install PyTorch; it talks HTTP to a separate `laya-serve`
   sidecar on `http://laya:8000`. The sidecar image is built from the upstream
-  self-hosted source (`github.com/NandhaKishorM/laya`, pinned to `v0.4.35` via
+  self-hosted source (`github.com/NandhaKishorM/laya`, pinned to `v0.5.7` via
   `LAYA_VERSION` in `deploy/laya/Dockerfile`), not from a hosted API.
 - To re-enable: `docker compose --profile laya up -d` (first start downloads
   the multilingual checkpoint), set `LAYA_ENABLED=true`, then recreate the API.

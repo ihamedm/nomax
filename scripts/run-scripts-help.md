@@ -61,6 +61,12 @@ Laya must be enabled for this run: start the `laya` profile and set
 `LAYA_ENABLED=true`, or pass `--force-laya` (with `--laya-base-url` if needed).
 Always run the dry run first and inspect the JSONL report.
 
+Before processing rows the script checks `/health` and requires the configured
+checkpoint to appear in its `loaded` list, so a cold or restarting sidecar
+fails fast instead of returning `unavailable` for every row. The compose files
+keep the model resident with `LAYA_PRELOAD=1` and
+`LAYA_IDLE_UNLOAD_SECONDS=0`; `/health` status by itself is only liveness.
+
 ```bash
 docker compose -f docker-compose.prod.yml cp \
   scripts/reassign_other_category_with_laya.py api:/tmp/
@@ -85,7 +91,11 @@ docker compose -f docker-compose.prod.yml cp \
 Useful options: `--min-subcategory-confidence 0.65` to be stricter (default
 0.55), `--min-margin 0.15` for a clearer winner (default 0.10), `--no-rules` for
 raw Laya decisions, `--status approved` to limit the batch, and `--offset` to
-sample a later slice in a dry run. For the full apply, run without
+sample a later slice in a dry run. `--delay-seconds` (default 0.25) spaces out
+Laya calls, `--retry-unavailable` (default 2) retries transient failures with a
+`--retry-delay-seconds` gap, and `--laya-timeout 20` raises the 8 second API
+timeout when CPU inference is slow. Use `--skip-health-check` only when you
+intentionally want to run against a cold sidecar. For the full apply, run without
 `--limit`: accepted rows leave «سایر», while skipped rows remain and are
 re-checked on the next full run. The script skips rows with pending owner
 changes unless `--include-pending` is passed. It does not rewrite tags; use the
