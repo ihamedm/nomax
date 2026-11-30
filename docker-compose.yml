@@ -146,6 +146,15 @@ services:
       LAYA_DEFAULT_MODEL: multilingual
       LAYA_MAX_LOADED: "1"
       LAYA_IDLE_UNLOAD_SECONDS: "0"
+      # The first start pulls the checkpoint from Hugging Face. From Iran HF is
+      # slow or blocked and its xet CDN drops large files mid-download, so use
+      # plain HTTPS and raise the 10s metadata/download timeouts.
+      HF_ENDPOINT: ${HF_ENDPOINT:-https://huggingface.co}
+      HF_HUB_DISABLE_XET: ${HF_HUB_DISABLE_XET:-1}
+      HF_HUB_ETAG_TIMEOUT: ${HF_HUB_ETAG_TIMEOUT:-60}
+      HF_HUB_DOWNLOAD_TIMEOUT: ${HF_HUB_DOWNLOAD_TIMEOUT:-60}
+      # Optional read token: higher rate limits and fewer dropped downloads.
+      HF_TOKEN: ${HF_TOKEN:-}
     volumes:
       - laya_models:/data/huggingface
     expose:
