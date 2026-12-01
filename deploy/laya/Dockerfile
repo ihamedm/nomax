@@ -45,6 +45,19 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     pip install "torch==${TORCH_VERSION}" --index-url https://download.pytorch.org/whl/cpu \
     && pip install "laya[serve] @ https://github.com/NandhaKishorM/laya/archive/refs/tags/${LAYA_VERSION}.tar.gz"
 
+# Optional: bake the checkpoint from ModelScope (modelscope.cn) at build time so
+# the running container never has to reach huggingface.co, which times out from
+# Iran. Build with MODELSCOPE_MODEL=multilingual and run with
+# HF_HUB_OFFLINE=1; a fresh laya_models volume then seeds itself from the image
+# (Docker only seeds a volume while it is empty).
+ARG MODELSCOPE_MODEL=
+ARG MODELSCOPE_REVISION=master
+RUN set -eux; \
+    [ -n "$MODELSCOPE_MODEL" ] || exit 0; \
+    python -c "import urllib.request;urllib.request.urlretrieve('https://raw.githubusercontent.com/NandhaKishorM/laya/${LAYA_VERSION}/docker/prefetch_modelscope.py', '/tmp/prefetch_modelscope.py')"; \
+    python /tmp/prefetch_modelscope.py --model "$MODELSCOPE_MODEL" --revision "$MODELSCOPE_REVISION" --cache-dir "$HF_HOME/hub"; \
+    rm -f /tmp/prefetch_modelscope.py
+
 RUN mkdir -p /data/huggingface
 VOLUME ["/data/huggingface"]
 

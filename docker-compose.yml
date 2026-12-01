@@ -134,6 +134,9 @@ services:
     build:
       context: ./deploy/laya
       dockerfile: Dockerfile
+      args:
+        MODELSCOPE_MODEL: ${MODELSCOPE_MODEL:-}
+        MODELSCOPE_REVISION: ${MODELSCOPE_REVISION:-master}
     container_name: nomax-laya
     environment:
       LAYA_API_KEY: ${LAYA_API_KEY:-}
@@ -155,6 +158,14 @@ services:
       HF_HUB_DOWNLOAD_TIMEOUT: ${HF_HUB_DOWNLOAD_TIMEOUT:-60}
       # Optional read token: higher rate limits and fewer dropped downloads.
       HF_TOKEN: ${HF_TOKEN:-}
+      # 1 = resolve the checkpoint only from the local cache. Set together with
+      # MODELSCOPE_MODEL so no request ever goes to huggingface.co.
+      HF_HUB_OFFLINE: ${HF_HUB_OFFLINE:-}
+      # Optional outbound proxy for hosts whose only route to the internet is a
+      # proxy. Empty values are ignored (urllib/httpx skip blank proxy vars).
+      HTTP_PROXY: ${HTTP_PROXY:-}
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
+      NO_PROXY: ${NO_PROXY:-}
     volumes:
       - laya_models:/data/huggingface
     expose:

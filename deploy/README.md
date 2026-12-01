@@ -94,6 +94,76 @@ readiness. If it is missing or slow, the API returns `status=unavailable` and
 the owner uses the manual picker; no form submission is blocked. The `Laya`
 suggestion is labelled as experimental in the UI.
 
+### Model download on a restricted network
+
+The first start pulls the checkpoint from `huggingface.co`, which is unreliable
+or blocked from Iran. In order of preference:
+
+1. **Mirror.** Set `HF_ENDPOINT=https://hf-mirror.com` in `.env.prod` and
+   recreate the sidecar. Test reachability from the VPS first
+   (`curl -sI -m 10 https://hf-mirror.com`).
+
+   If the API answers but files die with `_ssl.c:994: The handshake operation
+   timed out`, the mirror's file CDN (CloudFront) is blocked or throttled even
+   though its front page loads. Fetch the files one at a time into the volume,
+   then run offline:
+
+   ```bash
+   docker compose --env-file .env.prod -f docker-compose.prod.yml --profile laya \
+     run --rm --no-deps -e HF_HUB_OFFLINE=0 laya \
+     hf download convaiinnovations/laya --include "multilingual/*" --max-workers 1
+   # rerun until it finishes (each run resumes), then set HF_HUB_OFFLINE=1
+   ```
+
+   `huggingface-cli download` is the same command on images with an older
+   `huggingface_hub`.
+2. **Proxy.** If outbound traffic only works through a proxy, set
+   `HTTPS_PROXY`/`HTTP_PROXY`/`NO_PROXY` in `.env.prod`; the compose file
+   forwards them to the sidecar.
+3. **Bake from ModelScope.** The image can download the checkpoint from
+   `modelscope.cn` at build time and run with no Hub access at all:
+
+   ```bash
+   # .env.prod: MODELSCOPE_MODEL=multilingual  and  HF_HUB_OFFLINE=1
+   docker compose --env-file .env.prod -f docker-compose.prod.yml stop laya
+   docker volume rm nomax_laya_models   # must be empty so the image seeds it
+   docker compose --env-file .env.prod -f docker-compose.prod.yml --profile laya up -d --build --force-recreate laya
+   ```
+
+   `HF_HUB_OFFLINE=1` matters: without it the loader still asks
+   `huggingface.co` for the repo listing and fails on the timeout even though
+   the weights are on disk.
+4. **Import a cache from another machine.** The guaranteed route when nothing
+   on the VPS can reach a Hub: fill the cache where the network works (a
+   laptop on a VPN/hotspot), then copy it in and run offline.
+
+   ```bash
+   # on the machine with access
+   pip install -U huggingface_hub
+   HF_HOME=/tmp/laya-hf hf download convaiinnovations/laya \
+     --include "multilingual/*"
+   tar -C /tmp/laya-hf -czf laya-cache.tgz hub
+   scp laya-cache.tgz user@vps:/tmp/
+   ```
+
+   ```bash
+   # on the VPS
+   IMG=$(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -i laya | head -1)
+   VOL=$(docker volume ls --format '{{.Name}}' | grep laya_models | head -1)
+   docker run --rm -v "$VOL:/data/huggingface" -v /tmp/laya-cache.tgz:/tmp/laya-cache.tgz:ro \
+     --entrypoint sh "$IMG" -c 'rm -rf /data/huggingface/* && tar xzf /tmp/laya-cache.tgz -C /data/huggingface'
+   # .env.prod: HF_HUB_OFFLINE=1
+   docker compose --env-file .env.prod -f docker-compose.prod.yml --profile laya up -d laya
+   ```
+
+   A partial cache from crashed downloads must be removed first, which the
+   `rm -rf` does; keeping it is why an import can appear to change nothing.
+
+A crashed download resumes from the `laya_models` volume; delete the volume only
+to force a fresh copy. A block page or proxy error from the Hub shows up as
+`json.decoder.JSONDecodeError` inside `model_info`, not as a connection error;
+that still means "no route to Hugging Face", never "Laya cloud".
+
 ## Restore drill
 
 ```bash
