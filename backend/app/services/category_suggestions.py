@@ -1,9 +1,10 @@
 """Probabilistic category suggestions backed by an optional Laya sidecar.
 
-A high-precision Persian alias layer resolves the obvious cases first. When
-it cannot separate two candidates, Laya makes a two-stage decision:
+A high-precision Persian alias layer resolves the obvious cases first. When the
+root aliases cannot decide (or are too close), distinctive subcategory names and
+tags vote on the category. Laya is the last resort, making a two-stage decision:
 
-1. choose one of the 17 real top-level categories;
+1. choose one of the real top-level categories;
 2. choose a subcategory inside that category.
 
 Laya documents accuracy degradation with large choice sets, while the product
@@ -25,6 +26,7 @@ import re
 import time
 import unicodedata
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 import httpx
 from sqlalchemy import select
@@ -134,6 +136,10 @@ CATEGORY_ALIASES: dict[str, tuple[str, ...]] = {
 _GENERIC_SUBCATEGORY_TOKENS = frozenset(
     {"خدمات", "فروشگاه", "سایر", "عمومی", "انواع", "لوازم", "تعمیر", "مراسم"}
 )
+
+# A name/tag found on more than this many subcategories is too common to
+# identify a category by itself (e.g. "خودرو" sits in most automotive tags).
+_MAX_CATEGORY_EVIDENCE_DF = 3
 
 _LOCATION_NOISE = re.compile(
     r"(?:و\s+)?از\s+نظر\s+موقعیت\s+جغرافیایی.*$|"
@@ -284,9 +290,10 @@ def resolve_category_rule(
 ) -> tuple[TaxonomyCategory | None, list[TaxonomyCategory], float]:
     """Use high-precision aliases to pick or narrow the category.
 
-    Returns (winner, shortlist, score). ``winner`` is set only when the top
-    score has a clear lead; otherwise ``shortlist`` is what Laya should decide
-    between.
+    When the alias table produces no clear winner, distinctive subcategory
+    names/tags are used as a second opinion before giving up to Laya. Returns
+    (winner, shortlist, score); ``winner`` is set only when the top score has a
+    clear lead, otherwise ``shortlist`` is what Laya should decide between.
     """
     scored: list[tuple[float, int, TaxonomyCategory, list[str]]] = []
     for category in categories:
@@ -299,59 +306,94 @@ def resolve_category_rule(
         scored.append((score, category.sort_order, category, hits))
     scored.sort(key=lambda item: (-item[0], item[1], item[2].id))
     shortlist = [item[2] for item in scored[:4]]
-    if not shortlist:
-        if trace is not None:
+    top_score = scored[0][0] if scored else 0.0
+    second_score = scored[1][0] if len(scored) > 1 else 0.0
+    winner = scored[0][2] if scored and top_score - second_score >= 0.35 else None
+
+    # The alias table only knows root-level vocabulary. Titles like
+    # «اتوگالری بهبهانی» are covered by a subcategory tag instead, so before
+    # falling back to Laya, let distinctive subcategory names/tags vote.
+    evidence_sub = None
+    if winner is None:
+        evidence = _category_evidence(text, categories)
+        if evidence:
+            evidence_score, evidence_category, evidence_sub = evidence[0]
+            runner_up = evidence[1][0] if len(evidence) > 1 else 0.0
+            if evidence_score >= 1.5 and evidence_score - runner_up >= 0.5:
+                winner = evidence_category
+                top_score, second_score = evidence_score, runner_up
+                shortlist = [evidence_category]
+            else:
+                evidence_sub = None
+    if winner is None and not shortlist:
+        shortlist = [category for category in categories if category.slug != "other"]
+
+    if trace is not None:
+        if evidence_sub is not None:
             trace.log(
                 "rules_category",
-                "warning",
-                "هیچ واژه‌ای از لایه قواعد فارسی با این متن هم‌خوان نبود.",
-                data={"scored": [], "winner": None, "shortlist": []},
+                "success",
+                (
+                    f"برچسب زیردسته «{evidence_sub.name}» دسته "
+                    f"«{winner.name}» را مشخص کرد."
+                ),
+                data={
+                    "scored": [
+                        {
+                            "category": _category_payload(item[2]),
+                            "score": round(item[0], 3),
+                            "hits": item[3],
+                        }
+                        for item in scored[:8]
+                    ],
+                    "evidence_subcategory": _subcategory_payload(evidence_sub),
+                    "winner": _category_payload(winner),
+                    "shortlist": [_category_payload(item) for item in shortlist],
+                    "top_score": round(top_score, 3),
+                    "second_score": round(second_score, 3),
+                },
             )
-        return None, [category for category in categories if category.slug != "other"], 0.0
-
-    top_score = scored[0][0]
-    second_score = scored[1][0] if len(scored) > 1 else 0.0
-    winner = scored[0][2] if top_score - second_score >= 0.35 else None
-    if trace is not None:
-        trace.log(
-            "rules_category",
-            "success" if winner is not None else "info",
-            (
-                f"لایه قواعد دسته «{winner.name}» را با اختلاف کافی انتخاب کرد."
-                if winner is not None
-                else "لایه قواعد چند دسته نزدیک پیدا کرد؛ انتخاب نهایی به Laya سپرده می‌شود."
-            ),
-            data={
-                "scored": [
-                    {
-                        "category": _category_payload(item[2]),
-                        "score": round(item[0], 3),
-                        "hits": item[3],
-                    }
-                    for item in scored[:8]
-                ],
-                "winner": _category_payload(winner) if winner is not None else None,
-                "shortlist": [_category_payload(item) for item in shortlist],
-                "top_score": round(top_score, 3),
-                "second_score": round(second_score, 3),
-            },
-        )
+        else:
+            trace.log(
+                "rules_category",
+                "success" if winner is not None else "info",
+                (
+                    f"لایه قواعد دسته «{winner.name}» را با اختلاف کافی انتخاب کرد."
+                    if winner is not None
+                    else "لایه قواعد چند دسته نزدیک پیدا کرد؛ انتخاب نهایی به Laya سپرده می‌شود."
+                ),
+                data={
+                    "scored": [
+                        {
+                            "category": _category_payload(item[2]),
+                            "score": round(item[0], 3),
+                            "hits": item[3],
+                        }
+                        for item in scored[:8]
+                    ],
+                    "winner": _category_payload(winner) if winner is not None else None,
+                    "shortlist": [_category_payload(item) for item in shortlist],
+                    "top_score": round(top_score, 3),
+                    "second_score": round(second_score, 3),
+                },
+            )
     if winner is not None:
         return winner, shortlist, top_score
     return None, shortlist, top_score
 
 
-def _subcategory_aliases(
-    subcategory: TaxonomySubcategory,
-) -> tuple[str, list[tuple[str, float]]]:
-    full = _normalize_text(subcategory.name)
+@lru_cache(maxsize=8192)
+def _cached_subcategory_aliases(
+    name: str, tags: tuple[str, ...]
+) -> tuple[str, tuple[tuple[str, float], ...]]:
+    full = _normalize_text(name)
     aliases: dict[str, float] = {}
     tokens_source = full.replace(" و ", " ")
     for token in re.split(r"[\s،,()/–-]+", tokens_source):
         token = token.strip()
         if len(token) >= 3 and token not in _GENERIC_SUBCATEGORY_TOKENS and token != full:
             aliases[token] = max(aliases.get(token, 0.0), 1.0)
-    for tag in subcategory.standard_tags:
+    for tag in tags:
         tag_text = _normalize_text(tag)
         if (
             len(tag_text) >= 3
@@ -359,23 +401,67 @@ def _subcategory_aliases(
             and tag_text != full
         ):
             aliases[tag_text] = max(aliases.get(tag_text, 0.0), 1.5)
-    return full, list(aliases.items())
+    return full, tuple(aliases.items())
+
+
+def _subcategory_aliases(
+    subcategory: TaxonomySubcategory,
+) -> tuple[str, list[tuple[str, float]]]:
+    # The taxonomy is re-read on every request; normalize each name/tag set
+    # once. The key includes the tags, so CMS edits invalidate it naturally.
+    full, aliases = _cached_subcategory_aliases(
+        subcategory.name, tuple(subcategory.standard_tags)
+    )
+    return full, list(aliases)
+
+
+def _term_occurrences(
+    text: str, tokens: list[str], term: str, compound_extra: int = 1
+) -> int:
+    """Count a normalized term as a phrase, a word, or a Persian compound head.
+
+    Substring matching alone made short tags match inside unrelated words
+    («اتو» inside «اتوگالری»). Multi-word terms must appear as a phrase; single
+    words must match a whole token, with a bounded prefix/suffix allowance for
+    compounds such as «کتابفروشی» / «کتاب».
+    """
+    if not term:
+        return 0
+    if " " in term:
+        return text.count(term)
+    exact = tokens.count(term)
+    if exact:
+        return exact
+    if len(term) < 4:
+        return 0
+    return sum(
+        1
+        for token in tokens
+        if len(token) >= len(term) + compound_extra
+        and (token.startswith(term) or token.endswith(term))
+    )
 
 
 def _subcategory_rule_details(
-    text: str, subcategory: TaxonomySubcategory
+    text: str, subcategory: TaxonomySubcategory, *, compound_extra: int = 1
 ) -> tuple[float, list[dict]]:
     full, aliases = _subcategory_aliases(subcategory)
+    tokens = text.split()
     score = 0.0
     matches: list[dict] = []
-    if full and full in text:
+    full_count = (
+        _term_occurrences(text, tokens, full, compound_extra) if full else 0
+    )
+    if full_count:
         score += 3.0
         matches.append(
-            {"term": full, "kind": "name", "weight": 3.0, "count": text.count(full)}
+            {"term": full, "kind": "name", "weight": 3.0, "count": full_count}
         )
     else:
         for alias, weight in aliases:
-            occurrences = text.count(alias)
+            occurrences = _term_occurrences(
+                text, tokens, alias, compound_extra
+            )
             if not occurrences:
                 continue
             # Repeated name words are stronger; tags are supporting evidence
@@ -390,6 +476,51 @@ def _subcategory_rule_details(
                 {"term": alias, "kind": kind, "weight": weight, "count": occurrences}
             )
     return score, matches
+
+
+def _category_evidence(
+    text: str, categories: list[TaxonomyCategory]
+) -> list[tuple[float, TaxonomyCategory, TaxonomySubcategory]]:
+    """Rank categories by *distinctive* subcategory name/tag matches in text.
+
+    Only terms used by a few subcategories count, so a broad word shared by
+    many tags cannot vote a category in on its own. The best-matching
+    subcategory of each category represents it.
+    """
+    term_df: dict[str, int] = {}
+    for category in categories:
+        for subcategory in category.subcategories:
+            if subcategory.slug == "other":
+                continue
+            _full, aliases = _subcategory_aliases(subcategory)
+            for term, _weight in aliases:
+                term_df[term] = term_df.get(term, 0) + 1
+
+    evidence: list[tuple[float, TaxonomyCategory, TaxonomySubcategory]] = []
+    for category in categories:
+        if category.slug == "other":
+            continue
+        best_score = 0.0
+        best_subcategory = None
+        for subcategory in category.subcategories:
+            if subcategory.slug == "other":
+                continue
+            _score, matches = _subcategory_rule_details(
+                text, subcategory, compound_extra=2
+            )
+            distinctive = sum(
+                match["weight"]
+                for match in matches
+                if len(match["term"]) >= 4
+                and term_df.get(match["term"], 0) <= _MAX_CATEGORY_EVIDENCE_DF
+            )
+            if distinctive > best_score:
+                best_score = distinctive
+                best_subcategory = subcategory
+        if best_subcategory is not None:
+            evidence.append((best_score, category, best_subcategory))
+    evidence.sort(key=lambda item: (-item[0], item[1].sort_order, item[1].id))
+    return evidence
 
 
 def resolve_subcategory_rule(

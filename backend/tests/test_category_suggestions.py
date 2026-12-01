@@ -258,6 +258,61 @@ async def test_rule_layer_handles_automotive_service_phrases(
         assert suggestion["subcategory"]["slug"] == expected_subcategory
 
 
+def test_term_matcher_rejects_short_tags_inside_longer_words():
+    text = "اتوگالری بهبهانی"
+    tokens = text.split()
+    # "اتو" is a real tag on a home-appliance subcategory; it must not match
+    # the "اتوگالری" compound.
+    assert category_suggestions._term_occurrences(text, tokens, "اتو") == 0
+    assert category_suggestions._term_occurrences(text, tokens, "اتوگالری") == 1
+    # Persian compounds still match their head word.
+    assert (
+        category_suggestions._term_occurrences(
+            "کتابفروشی مرکزی", ["کتابفروشی", "مرکزی"], "کتاب"
+        )
+        == 1
+    )
+
+
+@pytest.mark.asyncio
+async def test_rule_layer_uses_subcategory_tag_when_category_alias_is_missing(
+    client, db_session, create_user, monkeypatch
+):
+    categories, _subcategories = await _catalog(db_session)
+    db_session.add(
+        Subcategory(
+            category_id=categories["automotive"].id,
+            name="اتوگالری خودرو",
+            slug="cargallery",
+            sort_order=99,
+            standard_tags=["اتوگالری"],
+        )
+    )
+    await db_session.commit()
+    user = await create_user("09150000038")
+    monkeypatch.setattr(settings, "LAYA_ENABLED", True)
+
+    async def fake_choice(state, question):
+        del state, question
+        raise AssertionError("a distinctive subcategory tag should win without Laya")
+
+    monkeypatch.setattr(category_suggestions, "_laya_choice", fake_choice)
+
+    response = await client.post(
+        "/api/v1/categories/suggest",
+        json={"title": "اتوگالری بهبهانی"},
+        headers=auth(user),
+    )
+    assert response.status_code == 200
+    body = response.json()["data"]
+    assert body["status"] == "ok"
+    suggestion = body["suggestions"][0]
+    assert suggestion["category"]["slug"] == "automotive"
+    assert suggestion["subcategory"]["slug"] == "cargallery"
+    assert suggestion["category_source"] == "rules"
+    assert suggestion["subcategory_source"] == "rules"
+
+
 @pytest.mark.asyncio
 async def test_rules_can_be_disabled_for_raw_laya_benchmark(
     client, db_session, create_user, monkeypatch

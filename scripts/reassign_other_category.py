@@ -30,8 +30,9 @@ Decision rule
 The alias layer is already the conservative part of the pipeline, so there is
 no probability left to threshold:
 
-* ``resolve_category_rule`` must return a winner: at least one Persian alias hit
-  and a 0.35 score lead over the runner-up, otherwise the row stays in «سایر»;
+* ``resolve_category_rule`` must return a winner: either a clear Persian alias
+  lead, or a distinctive subcategory name/tag lead; otherwise the row stays in
+  «سایر»;
 * ``resolve_subcategory_rule`` must return a subcategory of that category:
   score >= 1.0 and a 0.5 lead over the runner-up; «سایر» is never a candidate.
 

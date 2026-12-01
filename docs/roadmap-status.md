@@ -567,6 +567,11 @@ verified data counts and kept `/ready` green.
   automotive, food, retail, banking, etc.) and gives Laya a shortlist for
   ambiguous text. This was added after the live benchmark showed pure
   zero-shot Laya was weak on 17-way Persian category decisions.
+- When the root aliases cannot decide, distinctive subcategory names and tags
+  vote on the category (`_category_evidence`), so titles covered only by a
+  subcategory tag (e.g. «اتوگالری» → «اتوگالری خودرو») resolve without Laya.
+  Matching is token/compound-aware, so short tags cannot match inside longer
+  words.
 - The wizard debounces requests by 700 ms, aborts stale requests, auto-selects
   only high-confidence results with a visible change action, and shows medium
   results as opt-in choices. Low confidence renders nothing.
