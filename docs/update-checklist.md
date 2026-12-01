@@ -65,11 +65,6 @@ below use `docker-compose.prod.yml` — use `docker-compose.yml` locally.
          print(httpx.get('http://laya:8000/health',headers=h).json())"
       ```
       `loaded` must include `multilingual`.
-- [ ] Run a small dry run of the re-categorisation script and inspect its report:
-      ```bash
-      python /tmp/reassign_other_category_with_laya.py \
-        --limit 20 --report /tmp/other-reassign-check.jsonl
-      ```
 - [ ] Model weights (only when the checkpoint itself changed or you want a fresh
       revision): stop `laya`, remove **only** the `laya_models` volume, start it
       again and wait for preload. This forces a fresh Hugging Face download.

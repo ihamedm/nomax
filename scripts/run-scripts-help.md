@@ -49,38 +49,28 @@ docker compose -f docker-compose.prod.yml exec api \
   python /tmp/clear_business_descriptions.py --yes    # apply
 ```
 
-### Re-categorize businesses stuck in «سایر» with Laya
+### Re-categorize businesses stuck in «سایر»
 
-Finds every non-deleted business whose category is «سایر» and asks Laya for a
-subcategory using **only the business title** (imported rows usually have no
-description). A row is moved only when the predicted subcategory is a real
-subcategory and passes the confidence/margin checks; otherwise it stays in
-«سایر».
+Finds every non-deleted business whose category is «سایر» and classifies it by
+**only the business title** (imported rows usually have no description). It runs
+the same Persian alias layer as the add-business wizard and the admin «تست
+Laya» modal — same taxonomy, same normalization, same thresholds — so Laya does
+not need to be running. Rows the alias layer is unsure about stay in «سایر».
 
-Laya must be enabled for this run: start the `laya` profile and set
-`LAYA_ENABLED=true`, or pass `--force-laya` (with `--laya-base-url` if needed).
 Always run the dry run first and inspect the JSONL report.
-
-Before processing rows the script checks `/health` and requires the configured
-checkpoint to appear in its `loaded` list, so a cold or restarting sidecar
-fails fast instead of returning `unavailable` for every row. The compose files
-keep the model resident with `LAYA_PRELOAD=1` and
-`LAYA_IDLE_UNLOAD_SECONDS=0`; `/health` status by itself is only liveness.
 
 ```bash
 docker compose -f docker-compose.prod.yml cp \
-  scripts/reassign_other_category_with_laya.py api:/tmp/
-
-# If LAYA_ENABLED is false, add --force-laya to the commands below.
+  scripts/reassign_other_category.py api:/tmp/
 
 # Dry run: classify a small batch, change nothing
 docker compose -f docker-compose.prod.yml exec api \
-  python /tmp/reassign_other_category_with_laya.py \
+  python /tmp/reassign_other_category.py \
     --limit 20 --report /tmp/other-reassign-dry.jsonl
 
 # Apply, keeping a separate audit report
 docker compose -f docker-compose.prod.yml exec api \
-  python /tmp/reassign_other_category_with_laya.py \
+  python /tmp/reassign_other_category.py \
     --yes --report /tmp/other-reassign-apply.jsonl
 
 # Copy the report out of the container for review
@@ -88,19 +78,16 @@ docker compose -f docker-compose.prod.yml cp \
   api:/tmp/other-reassign-apply.jsonl ./other-reassign-apply.jsonl
 ```
 
-Useful options: `--min-subcategory-confidence 0.65` to be stricter (default
-0.55), `--min-margin 0.15` for a clearer winner (default 0.10), `--no-rules` for
-raw Laya decisions, `--status approved` to limit the batch, and `--offset` to
-sample a later slice in a dry run. `--delay-seconds` (default 0.25) spaces out
-Laya calls, `--retry-unavailable` (default 2) retries transient failures with a
-`--retry-delay-seconds` gap, and `--laya-timeout 20` raises the 8 second API
-timeout when CPU inference is slow. Use `--skip-health-check` only when you
-intentionally want to run against a cold sidecar. For the full apply, run without
-`--limit`: accepted rows leave «سایر», while skipped rows remain and are
-re-checked on the next full run. The script skips rows with pending owner
-changes unless `--include-pending` is passed. It does not rewrite tags; use the
-CMS subcategory tag-sync action afterwards if you want the new subcategory's
-standard tags attached.
+Useful options: `--status approved` to limit the batch, `--offset` to sample a
+later slice in a dry run, and `--max-errors` to stop a broken batch. For the full
+apply, run without `--limit`: accepted rows leave «سایر», while skipped rows
+remain and are re-checked on the next full run. The script skips rows with
+pending owner changes unless `--include-pending` is passed. Each report line
+names the stage that declined (`no_category_rule`, `no_subcategory_rule`, ...)
+and its scores, so you can extend the aliases in
+`backend/app/services/category_suggestions.py` and re-run. It does not rewrite
+tags; use the CMS subcategory tag-sync action afterwards if you want the new
+subcategory's standard tags attached.
 
 ### Import Behbahan businesses
 
