@@ -91,6 +91,7 @@ services:
       GEOCODER_BOUNDED: ${GEOCODER_BOUNDED:-true}
       # Optional Laya sidecar, temporarily disabled for the beta. Default off;
       # set LAYA_ENABLED=true after starting the `laya` compose profile.
+      SUGGESTIONS_ENABLED: ${SUGGESTIONS_ENABLED:-true}
       LAYA_ENABLED: ${LAYA_ENABLED:-false}
       LAYA_BASE_URL: http://laya:8000
       LAYA_API_KEY: ${LAYA_API_KEY:-}
@@ -103,8 +104,17 @@ services:
       LAYA_HIGH_CONFIDENCE: ${LAYA_HIGH_CONFIDENCE:-0.80}
       LAYA_MEDIUM_CONFIDENCE: ${LAYA_MEDIUM_CONFIDENCE:-0.55}
       LAYA_MAX_SUGGESTIONS: ${LAYA_MAX_SUGGESTIONS:-3}
+      # Local embedding kNN for category suggestions. The model cache is a host
+      # directory: this VPS cannot download model weights from the HF CDN, so it
+      # is published once with `scripts/fetch-embedding-model.sh` (see deploy/README).
+      EMBEDDINGS_ENABLED: ${EMBEDDINGS_ENABLED:-true}
+      EMBEDDINGS_MODEL: ${EMBEDDINGS_MODEL:-minishlab/blink-multilingual-64M-int8}
+      EMBEDDINGS_MIN_SIMILARITY: ${EMBEDDINGS_MIN_SIMILARITY:-0.52}
+      EMBEDDINGS_CACHE_DIR: /models
+      HF_HUB_OFFLINE: "1"
     volumes:
       - backups:/data/backups
+      - ${EMBEDDINGS_CACHE_PATH:-/root/embedding-cache}:/models:ro
     healthcheck:
       # Liveness only: /ready also probes Redis and ArvanCloud S3, and a
       # transient S3 hiccup must not keep web/worker from starting. Use /ready

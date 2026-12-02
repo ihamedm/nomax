@@ -56,11 +56,110 @@ The dashboard's «آرشیو در S3» action retries any failed/missing uploads
 restore drill. If the legacy `nomax-backup.timer` is installed on an older
 server, disable it so it does not run alongside the built-in daily job.
 
+## Local embedding category suggestions
+
+The business wizard's suggestions have a local third opinion after the Persian
+alias rules: a static int8 embedding model (`minishlab/blink-multilingual-64M-int8`,
+256 dims, ~72 MB on disk) scores the title against every subcategory name and
+its tags. It runs in-process, needs no GPU, no Laya and no network, and only
+answers when the rules miss. Its results are capped at medium confidence, so
+the wizard offers them as a choice and never auto-selects.
+
+The model weights are a read-only host directory mounted at `/models` inside
+the `api` container. They are **not** baked into the image, because this VPS
+cannot download them from the Hugging Face CDN and a rebuild would need the
+network again.
+
+### Publish the model cache
+
+Run this on a machine that can reach `huggingface.co` (a laptop), then it
+rsyncs the cache to the server:
+
+```bash
+scripts/fetch-embedding-model.sh root@185.226.117.140 /root/embedding-cache
+```
+
+It is idempotent (reuses `./.embedding-cache`) and needs `ssh`/`rsync` access to
+the server. An earlier trial left `/root/fastembed_cache` on the VPS with
+`potion`/`e5` weights; nothing reads it now, so it can be deleted. If the laptop
+already has a Hugging Face cache, copying the *contents* of `hub/`
+(`models--minishlab--blink-multilingual-64M-int8/`, `blobs/`, `CACHEDIR.TAG`)
+into `/root/embedding-cache/` is equivalent. The layout the API looks for is:
+
+```
+/root/embedding-cache/models--minishlab--blink-multilingual-64M-int8/snapshots/<sha>/
+```
+
+### Deploy
+
+`pyproject.toml` gained `model2vec` (and `numpy`), so the API image **must be
+rebuilt**; copying `app/` into a running container will fail with
+`ModuleNotFoundError: model2vec` on the first suggestion.
+
+```bash
+# optional overrides in .env.prod
+#   SUGGESTIONS_ENABLED=true      # master switch; false = manual picker only
+#   EMBEDDINGS_ENABLED=true
+#   EMBEDDINGS_CACHE_PATH=/root/embedding-cache
+#   EMBEDDINGS_MIN_SIMILARITY=0.52
+
+docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build api
+```
+
+The compose file already sets `EMBEDDINGS_CACHE_DIR=/models` and
+`HF_HUB_OFFLINE=1`. Changing `EMBEDDINGS_MODEL` requires publishing the cache
+for that model too.
+
+### Verify
+
+```bash
+docker compose --env-file .env.prod -f docker-compose.prod.yml exec -T api \
+  python -c "from app.services.category_embeddings import _model_path, warm; print(_model_path()); print('warm:', warm())"
+docker stats --no-stream nomax-prod-api-1   # expect ~300 MB RSS, not ~1 GB
+```
+
+The model is loaded in a background thread at startup: the first encode
+dequantizes the int8 matrix and takes tens of seconds on this CPU. Requests
+that arrive during that window are answered by the rules alone instead of
+waiting; after it, the layer is always ready. If loading fails, the API logs
+`category embeddings unavailable: ...` once and suggestions fall back to the
+rules and Laya.
+
+The admin diagnostics modal (`دسته‌بندی‌ها → تست پیشنهاد دسته`) shows the new
+`جاسازی متنی / دسته` and `جاسازی متنی / زیردسته` stages plus a dedicated
+«جاسازی متنی (مدل محلی)» card with the model, similarity gate, chosen
+category/subcategory, similarity and mapped confidence, so a real request can
+be evaluated there without Laya.
+
+`LAYA_ENABLED` only controls the Laya calls. With it `false` (the beta
+default) the rules and embedding layers still answer; only when they both miss
+does the request return `status=no_match`. `SUGGESTIONS_ENABLED` is the master
+switch that removes the endpoint's suggestions entirely (`status=disabled`).
+
+### Roll back
+
+```bash
+# .env.prod: EMBEDDINGS_ENABLED=false
+docker compose --env-file .env.prod -f docker-compose.prod.yml up -d api
+```
+
+No migration is involved. The cache directory can stay mounted; it is only
+read when the feature is enabled.
+
+### Resource cost
+
+- ~330 MB RSS with the model warmed, ~430 MB peak during the first encode (the
+  128M-parameter float32 alternative needed ~1.2 GB).
+- ~35 s to dequantize and embed the 206 taxonomy documents once per process on
+  a fast machine, slower on the VPS.
+- Under 1 ms per title afterwards (the rules layer dominates request time).
+
 ## Optional Laya category suggestions (temporarily disabled)
 
 Laya is disabled for the beta: production runs with `LAYA_ENABLED=false` and no
-sidecar, so the wizard uses the manual category picker. The implementation is
-kept for future development.
+sidecar. The rules and embedding layers still suggest categories (see the
+section above); Laya calls alone are skipped. The implementation is kept for
+future development.
 
 To disable it on an existing server (this is already the default):
 

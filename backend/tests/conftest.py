@@ -9,6 +9,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.redis import get_redis
+from app.core.config import settings
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
@@ -20,6 +21,10 @@ from app.services.sms_provider import ConsoleSmsProvider
 
 _TEST_DIR = tempfile.mkdtemp(prefix="nomax-tests-")
 _TEST_DB_PATH = os.path.join(_TEST_DIR, "test.db")
+
+# Loading the 118 MB ONNX embedding model in tests would download weights and
+# slow the suite down. Tests that need the layer patch the service instead.
+settings.EMBEDDINGS_ENABLED = False
 
 engine = create_async_engine(f"sqlite+aiosqlite:///{_TEST_DB_PATH}")
 TestingSessionLocal = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)

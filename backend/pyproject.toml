@@ -22,6 +22,9 @@ dependencies = [
     "segno>=1.6.6,<2.0.0",
     "python-multipart>=0.0.34,<0.1.0",
     "boto3>=1.44.14,<2.0.0",
+    # Local static-embedding kNN for category suggestions (no torch, no ONNX).
+    "model2vec>=0.11.0,<1.0.0",
+    "numpy>=1.26,<3.0.0",
 ]
 
 [project.optional-dependencies]

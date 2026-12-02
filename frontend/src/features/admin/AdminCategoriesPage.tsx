@@ -190,7 +190,7 @@ export default function AdminCategoriesPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" onClick={() => setLayaOpen(true)}>
-            تست Laya
+            تست پیشنهاد دسته
           </Button>
           <Button onClick={openCreate}>افزودن دسته</Button>
         </div>

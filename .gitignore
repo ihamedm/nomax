@@ -26,6 +26,7 @@ frontend/coverage/
 *.db
 *.sqlite3
 /tmp/
+.embedding-cache/
 
 # Node / frontend (added in later phases)
 node_modules/

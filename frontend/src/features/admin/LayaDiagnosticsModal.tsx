@@ -12,6 +12,7 @@ import type { CategorySuggestion } from "@/types";
 type Verdict =
   | "working"
   | "rules_only"
+  | "local_only"
   | "no_match"
   | "unavailable"
   | "disabled"
@@ -62,7 +63,29 @@ interface Probe {
   error?: string;
 }
 
+interface EmbeddingConfig {
+  enabled: boolean;
+  model: string;
+  min_similarity: number;
+}
+
+interface EmbeddingChoice {
+  id: number;
+  name: string;
+  slug: string;
+  icon: string;
+}
+
+interface EmbeddingStage {
+  category?: EmbeddingChoice;
+  subcategory?: EmbeddingChoice;
+  similarity?: number;
+  min_similarity?: number;
+  confidence?: number;
+}
+
 interface DiagnosticConfig {
+  suggestions_enabled: boolean;
   enabled: boolean;
   rules_enabled: boolean;
   base_url: string;
@@ -77,12 +100,14 @@ interface DiagnosticConfig {
     high_confidence: number;
     medium_confidence: number;
   };
+  embeddings: EmbeddingConfig;
 }
 
 interface DiagnosticResult {
   status: "ok" | "disabled" | "unavailable" | "no_match";
   verdict: Verdict;
   verdict_message: string;
+  suggestions_enabled: boolean;
   enabled: boolean;
   model: string;
   elapsed_ms: number;
@@ -96,6 +121,10 @@ interface DiagnosticResult {
   };
   state: { text: string; chars: number };
   suggestions: CategorySuggestion[];
+  embeddings: EmbeddingConfig & {
+    category: EmbeddingStage | null;
+    subcategory: EmbeddingStage | null;
+  };
   events: DiagnosticEvent[];
   probe: Probe | null;
   tuning: TuningHint[];
@@ -112,6 +141,11 @@ const VERDICT_STYLES: Record<Verdict, { box: string; badge: string; label: strin
     badge: "bg-sky-600 text-white",
     label: "فقط لایه قواعد",
   },
+  local_only: {
+    box: "border-sky-200 bg-sky-50 text-sky-900",
+    badge: "bg-sky-600 text-white",
+    label: "قواعد + جاسازی متنی",
+  },
   no_match: {
     box: "border-amber-200 bg-amber-50 text-amber-900",
     badge: "bg-amber-500 text-white",
@@ -125,7 +159,7 @@ const VERDICT_STYLES: Record<Verdict, { box: string; badge: string; label: strin
   disabled: {
     box: "border-slate-200 bg-slate-50 text-slate-800",
     badge: "bg-slate-600 text-white",
-    label: "Laya غیرفعال است",
+    label: "پیشنهاد غیرفعال است",
   },
   degraded: {
     box: "border-orange-200 bg-orange-50 text-orange-900",
@@ -180,6 +214,8 @@ const STAGE_LABELS: Record<string, string> = {
   taxonomy: "واژگان دسته‌ها",
   rules_category: "قواعد دسته",
   rules_subcategory: "قواعد زیردسته",
+  embeddings_category: "جاسازی متنی / دسته",
+  embeddings_subcategory: "جاسازی متنی / زیردسته",
   laya_category: "Laya / دسته",
   laya_subcategory: "Laya / زیردسته",
   laya_probe: "بررسی مستقیم",
@@ -311,7 +347,7 @@ export function LayaDiagnosticsModal({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <AdminModal title="تست Laya و تنظیم دقیق پیشنهاد دسته" onClose={onClose} className="max-w-6xl">
+    <AdminModal title="تست پیشنهاد دسته" onClose={onClose} className="max-w-6xl">
       <div className="space-y-4">
         <div className="rounded-xl border border-brand-100 bg-brand-50/60 px-3.5 py-3 text-[11px] leading-6 text-brand-800">
           این ابزار فقط برای مدیران است و هیچ داده‌ای را ذخیره یا تغییر نمی‌دهد. یک متن نمونه وارد
@@ -458,7 +494,13 @@ export function LayaDiagnosticsModal({ onClose }: { onClose: () => void }) {
               <div className="rounded-xl border border-slate-200 bg-white p-3">
                 <p className="text-[10px] text-slate-400">حالت اجرا</p>
                 <p className="mt-1 text-sm font-black text-slate-900">
-                  {result.config.rules_enabled ? "ترکیبی (قواعد + Laya)" : "Laya خام"}
+                  {[
+                    result.config.rules_enabled ? "قواعد" : null,
+                    result.config.embeddings.enabled ? "جاسازی متنی" : null,
+                    result.config.enabled ? "Laya" : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" + ") || "بدون لایه فعال"}
                 </p>
                 <p className="mt-0.5 text-[10px] text-slate-400">
                   {result.config.api_key_configured ? "API key تنظیم شده" : "بدون API key"}
@@ -481,6 +523,64 @@ export function LayaDiagnosticsModal({ onClose }: { onClose: () => void }) {
                     />
                   ))}
                 </div>
+              )}
+            </section>
+
+            <section className="rounded-2xl border border-slate-200 bg-white p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-black text-slate-900">جاسازی متنی (مدل محلی)</h3>
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-[10px] font-bold",
+                    result.embeddings.enabled
+                      ? "bg-emerald-100 text-emerald-700"
+                      : "bg-slate-100 text-slate-600",
+                  )}
+                >
+                  {result.embeddings.enabled ? "فعال" : "خاموش"}
+                </span>
+              </div>
+              <p className="mt-1 text-[10px] leading-5 text-slate-400">
+                مدل {result.embeddings.model} · آستانه شباهت{" "}
+                {percent(result.embeddings.min_similarity)}
+              </p>
+              {!result.embeddings.enabled ? (
+                <p className="mt-2 rounded-xl bg-slate-50 px-3 py-3 text-[11px] text-slate-500">
+                  لایه جاسازی خاموش است (EMBEDDINGS_ENABLED=false).
+                </p>
+              ) : result.embeddings.category || result.embeddings.subcategory ? (
+                <div className="mt-2 space-y-1.5">
+                  {[
+                    { key: "category", stage: result.embeddings.category },
+                    { key: "subcategory", stage: result.embeddings.subcategory },
+                  ].map(({ key, stage }) =>
+                    stage ? (
+                      <div
+                        key={key}
+                        className="rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2"
+                      >
+                        <p className="text-[10px] font-bold text-slate-500">
+                          {key === "category" ? "تصمیم دسته" : "تصمیم زیردسته"}
+                        </p>
+                        <p className="mt-0.5 text-[11px] font-black text-slate-900">
+                          {stage.category ? `${stage.category.name} / ` : ""}
+                          {stage.subcategory?.name ?? "—"}
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-slate-500" dir="ltr">
+                          similarity {stage.similarity != null ? stage.similarity.toFixed(3) : "—"}
+                          {" · "}
+                          confidence{" "}
+                          {stage.confidence != null ? percent(stage.confidence) : "—"}
+                        </p>
+                      </div>
+                    ) : null,
+                  )}
+                </div>
+              ) : (
+                <p className="mt-2 rounded-xl bg-slate-50 px-3 py-3 text-[11px] text-slate-500">
+                  در این اجرا نوبت به این لایه نرسید؛ یا لایه قواعد/Laya تصمیم گرفت، یا
+                  نزدیک‌ترین شباهت زیر آستانه بود.
+                </p>
               )}
             </section>
 
@@ -618,8 +718,21 @@ export function LayaDiagnosticsModal({ onClose }: { onClose: () => void }) {
               </summary>
               <div className="mt-3 grid gap-2 text-[10px] sm:grid-cols-2 lg:grid-cols-3">
                 {[
+                  [
+                    "SUGGESTIONS_ENABLED",
+                    result.config.suggestions_enabled ? "true" : "false",
+                  ],
                   ["LAYA_ENABLED", result.config.enabled ? "true" : "false"],
                   ["LAYA_RULES_ENABLED", result.config.rules_enabled ? "true" : "false"],
+                  [
+                    "EMBEDDINGS_ENABLED",
+                    result.config.embeddings.enabled ? "true" : "false",
+                  ],
+                  ["مدل جاسازی", result.config.embeddings.model],
+                  [
+                    "آستانه شباهت",
+                    result.config.embeddings.min_similarity.toFixed(2),
+                  ],
                   ["مدل", result.config.model],
                   ["آدرس سرویس", result.config.base_url],
                   ["timeout", `${result.config.timeout_seconds}s`],

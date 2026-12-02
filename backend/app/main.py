@@ -1,3 +1,5 @@
+import threading
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -34,6 +36,17 @@ from app.api.v1.admin_backups import router as admin_backups_router
 from app.core.api_response import build_error_response
 from app.core.config import settings
 from app.core.errors import AppError
+from app.services import category_embeddings
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    # The int8 weights are dequantized on the first encode (tens of seconds on
+    # the production VPS), so warm them in the background instead of stalling
+    # the first category-suggestion request. Skipped when the layer is disabled.
+    if settings.EMBEDDINGS_ENABLED:
+        threading.Thread(target=category_embeddings.warm, daemon=True).start()
+    yield
 
 
 def create_app() -> FastAPI:
@@ -43,6 +56,7 @@ def create_app() -> FastAPI:
         openapi_url="/openapi.json",
         docs_url="/docs",
         redoc_url="/redoc",
+        lifespan=_lifespan,
     )
 
     application.add_middleware(

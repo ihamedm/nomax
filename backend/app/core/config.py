@@ -105,9 +105,14 @@ class Settings(BaseSettings):
     BACKUP_DAILY_MINUTE: int = 0
     BACKUP_TIMEZONE: str = "Asia/Tehran"
 
+    # Master switch for the wizard's category suggestions. It is independent of
+    # Laya: the Persian rules and the local embedding layer still answer when
+    # Laya is off.
+    SUGGESTIONS_ENABLED: bool = True
+
     # Optional Laya System-1 sidecar. The API never imports torch; it only
-    # talks HTTP to a separately deployed `laya-serve` process. Leaving this
-    # disabled (or the sidecar down) simply hides category suggestions.
+    # talks HTTP to a separately deployed `laya-serve` process. Turning it off
+    # leaves the rules and embedding layers in charge.
     LAYA_ENABLED: bool = False
     LAYA_BASE_URL: str = "http://127.0.0.1:8000"
     LAYA_API_KEY: str = ""
@@ -122,6 +127,16 @@ class Settings(BaseSettings):
     LAYA_HIGH_CONFIDENCE: float = 0.80
     LAYA_MEDIUM_CONFIDENCE: float = 0.55
     LAYA_MAX_SUGGESTIONS: int = 3
+
+    # Local static-embedding kNN over the taxonomy (no torch, no network). It is
+    # the third opinion after the Persian alias layer: measured precision is
+    # around 90%, so it only fills rule misses and never auto-selects.
+    EMBEDDINGS_ENABLED: bool = True
+    EMBEDDINGS_MODEL: str = "minishlab/blink-multilingual-64M-int8"
+    # Empty means the Hugging Face default cache.
+    EMBEDDINGS_CACHE_DIR: str = ""
+    # Cosine similarity gate, calibrated on production titles.
+    EMBEDDINGS_MIN_SIMILARITY: float = 0.52
 
     # Address geocoding used by the map picker. Nominatim is the default
     # because it needs no key; set GEOCODER_URL to switch providers.
@@ -147,6 +162,7 @@ class Settings(BaseSettings):
         "LAYA_MIN_SUBCATEGORY_CONFIDENCE",
         "LAYA_HIGH_CONFIDENCE",
         "LAYA_MEDIUM_CONFIDENCE",
+        "EMBEDDINGS_MIN_SIMILARITY",
     )
     @classmethod
     def _validate_laya_confidence(cls, value: float) -> float:

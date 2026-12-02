@@ -2,7 +2,8 @@
 
 A high-precision Persian alias layer resolves the obvious cases first. When the
 root aliases cannot decide (or are too close), distinctive subcategory names and
-tags vote on the category. Laya is the last resort, making a two-stage decision:
+tags vote on the category. A local ONNX embedding kNN then gives a third
+opinion, and Laya is the last resort, making a two-stage decision:
 
 1. choose one of the real top-level categories;
 2. choose a subcategory inside that category.
@@ -14,9 +15,9 @@ the second stage is uncertain. The alias layer exists because the live Persian
 benchmark showed that zero-shot Laya alone was not reliable enough on 17-way
 business category decisions.
 
-Nothing here imports torch or talks to a model in-process. The API calls the
-separate ``laya-serve`` HTTP service, so the normal backend image stays small
-and a missing/unavailable classifier only removes suggestions.
+The embedding layer runs in-process through ``model2vec`` (int8 static
+embeddings, CPU only). Measured precision is around 90%, so it only fills rule
+misses and its suggestions are capped at medium confidence.
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.models.category import Category, Subcategory
+from app.services import category_embeddings
 
 logger = logging.getLogger(__name__)
 
@@ -776,6 +778,10 @@ def _suggestion(
         confidence = category_confidence * 0.88
     else:
         confidence = (category_confidence * subcategory_confidence) ** 0.5
+    if "embeddings" in (category_source, subcategory_source):
+        # An embedding hint is right ~80% of the time; let the wizard offer it
+        # as an opt-in choice instead of auto-selecting it.
+        confidence = min(confidence, category_embeddings.MAX_CONFIDENCE)
     confidence = round(min(max(confidence, 0.0), 1.0), 3)
     return {
         "category": _category_payload(category),
@@ -794,7 +800,7 @@ def _suggestion(
 def _empty(status: str, started: float, model: str | None = None) -> dict:
     return {
         "status": status,
-        "enabled": settings.LAYA_ENABLED,
+        "enabled": settings.SUGGESTIONS_ENABLED,
         "model": model or settings.LAYA_MODEL,
         "elapsed_ms": round((time.perf_counter() - started) * 1000),
         "suggestions": [],
@@ -869,22 +875,28 @@ async def suggest_category(
     if trace is not None:
         trace.log(
             "config",
-            "info" if settings.LAYA_ENABLED else "error",
+            "info" if settings.SUGGESTIONS_ENABLED else "error",
             (
-                "Laya فعال است."
-                if settings.LAYA_ENABLED
-                else "Laya غیرفعال است (LAYA_ENABLED=false)."
+                "پیشنهاد دسته فعال است."
+                if settings.SUGGESTIONS_ENABLED
+                else "پیشنهاد دسته غیرفعال است (SUGGESTIONS_ENABLED=false)."
             ),
             data={
-                "enabled": settings.LAYA_ENABLED,
+                "suggestions_enabled": settings.SUGGESTIONS_ENABLED,
+                "laya_enabled": settings.LAYA_ENABLED,
                 "rules_enabled": effective_rules,
                 "model": settings.LAYA_MODEL,
                 "base_url": settings.LAYA_BASE_URL,
                 "timeout_seconds": settings.LAYA_TIMEOUT_SECONDS,
+                "embeddings": {
+                    "enabled": settings.EMBEDDINGS_ENABLED,
+                    "model": settings.EMBEDDINGS_MODEL,
+                    "min_similarity": settings.EMBEDDINGS_MIN_SIMILARITY,
+                },
             },
         )
 
-    if not settings.LAYA_ENABLED:
+    if not settings.SUGGESTIONS_ENABLED:
         return _empty("disabled", started)
 
     state = build_state(title, description)
@@ -944,6 +956,14 @@ async def suggest_category(
                 "لایه قواعد فارسی خاموش است؛ Laya از میان همه دسته‌ها انتخاب می‌کند.",
             )
 
+    # The embedding layer only fills rule misses. It is skipped when the rules
+    # are switched off, so the admin "raw Laya" benchmark stays honest.
+    embedding_match = None
+    if effective_rules and rule_category is None:
+        embedding_match = await category_embeddings.match_text(
+            search_text, categories
+        )
+
     if rule_category is not None:
         category = rule_category
         category_confidence = 0.95
@@ -958,6 +978,45 @@ async def suggest_category(
                     "confidence": category_confidence,
                 },
             )
+    elif embedding_match is not None:
+        category, embedding_subcategory, similarity = embedding_match
+        category_confidence = category_embeddings.confidence(similarity)
+        category_source = "embeddings"
+        if trace is not None:
+            trace.log(
+                "embeddings_category",
+                "success",
+                (
+                    f"جاسازی متنی دسته «{category.name}» و زیردسته "
+                    f"«{embedding_subcategory.name}» را نزدیک‌ترین گزینه دید "
+                    f"(شباهت {similarity:.3f})."
+                ),
+                data={
+                    "category": _category_payload(category),
+                    "subcategory": _subcategory_payload(embedding_subcategory),
+                    "similarity": round(similarity, 4),
+                    "min_similarity": settings.EMBEDDINGS_MIN_SIMILARITY,
+                    "confidence": category_confidence,
+                },
+            )
+            trace.log(
+                "category_decision",
+                "success",
+                f"جاسازی متنی دسته «{category.name}» را انتخاب کرد.",
+                data={
+                    "category": _category_payload(category),
+                    "confidence": category_confidence,
+                },
+            )
+    elif not settings.LAYA_ENABLED:
+        # Local layers missed and Laya is off: nothing to suggest.
+        if trace is not None:
+            trace.log(
+                "laya_category",
+                "info",
+                "Laya خاموش است؛ قواعد و جاسازی متنی به دسته نرسیدند.",
+            )
+        return _empty("no_match", started)
     else:
         # Laya's 17-way zero-shot category accuracy on the live Persian test
         # was weak. When the alias layer cannot pick a winner, give Laya the
@@ -1058,24 +1117,62 @@ async def suggest_category(
             category, category_confidence, category_source, started
         )
 
+    subcategory_similarity = None
     if effective_rules:
         subcategory_rule, _ = resolve_subcategory_rule(
             search_text, subcategories, trace=trace
         )
+        if subcategory_rule is None:
+            # Second chance for the same rule miss: reuse the category-stage
+            # match when it landed on this category, otherwise ask the model
+            # only about this category's subcategories.
+            if embedding_match is not None and embedding_match[0].id == category.id:
+                subcategory_rule, subcategory_similarity = (
+                    embedding_match[1],
+                    embedding_match[2],
+                )
+            else:
+                match = await category_embeddings.match_text(
+                    search_text, categories, subcategories
+                )
+                if match is not None:
+                    subcategory_rule, subcategory_similarity = match[1], match[2]
     else:
         subcategory_rule = None
         if trace is not None:
             trace.log(
                 "rules_subcategory",
                 "info",
-                "لایه قواعد زیردسته خاموش است؛ Laya انتخاب می‌کند.",
+                "لایه قواعد زیردسته خاموش است؛ Laya (اگر فعال باشد) انتخاب می‌کند.",
             )
     if subcategory_rule is not None:
+        if subcategory_similarity is None:
+            subcategory_confidence, subcategory_source = 0.92, "rules"
+        else:
+            subcategory_confidence = category_embeddings.confidence(
+                subcategory_similarity
+            )
+            subcategory_source = "embeddings"
+            if trace is not None:
+                trace.log(
+                    "embeddings_subcategory",
+                    "success",
+                    (
+                        f"جاسازی متنی زیردسته «{subcategory_rule.name}» را "
+                        f"نزدیک‌ترین گزینه دید (شباهت {subcategory_similarity:.3f})."
+                    ),
+                    data={
+                        "subcategory": _subcategory_payload(subcategory_rule),
+                        "similarity": round(subcategory_similarity, 4),
+                        "min_similarity": settings.EMBEDDINGS_MIN_SIMILARITY,
+                        "confidence": subcategory_confidence,
+                    },
+                )
         if trace is not None:
             trace.log(
                 "subcategory_decision",
                 "success",
-                f"لایه قواعد زیردسته «{subcategory_rule.name}» را انتخاب کرد.",
+                f"زیردسته «{subcategory_rule.name}» انتخاب شد.",
                 data={"subcategory": _subcategory_payload(subcategory_rule)},
             )
         return _ok_result(
@@ -1084,12 +1181,24 @@ async def suggest_category(
                     category,
                     subcategory_rule,
                     category_confidence,
-                    0.92,
+                    subcategory_confidence,
                     category_source,
-                    "rules",
+                    subcategory_source,
                 )
             ],
             started,
+        )
+
+    if not settings.LAYA_ENABLED:
+        # The category is known, the subcategory is not, and Laya is off.
+        if trace is not None:
+            trace.log(
+                "laya_subcategory",
+                "info",
+                "Laya خاموش است؛ فقط دسته پیشنهاد می‌شود.",
+            )
+        return _category_only(
+            category, category_confidence, category_source, started
         )
 
     subcategory_criteria = _subcategory_criteria(subcategories)
@@ -1202,6 +1311,7 @@ async def suggest_category(
 def _config_snapshot(effective_rules: bool) -> dict:
     """Public configuration for the admin diagnostics panel (never the key)."""
     return {
+        "suggestions_enabled": settings.SUGGESTIONS_ENABLED,
         "enabled": settings.LAYA_ENABLED,
         "rules_enabled": effective_rules,
         "base_url": settings.LAYA_BASE_URL,
@@ -1215,6 +1325,11 @@ def _config_snapshot(effective_rules: bool) -> dict:
             "min_subcategory_confidence": settings.LAYA_MIN_SUBCATEGORY_CONFIDENCE,
             "high_confidence": settings.LAYA_HIGH_CONFIDENCE,
             "medium_confidence": settings.LAYA_MEDIUM_CONFIDENCE,
+        },
+        "embeddings": {
+            "enabled": settings.EMBEDDINGS_ENABLED,
+            "model": settings.EMBEDDINGS_MODEL,
+            "min_similarity": settings.EMBEDDINGS_MIN_SIMILARITY,
         },
     }
 
@@ -1350,10 +1465,11 @@ async def _probe_laya(
 def _verdict(
     result: dict, health: dict, trace: SuggestionTrace
 ) -> tuple[str, str]:
-    if not settings.LAYA_ENABLED:
+    if not settings.SUGGESTIONS_ENABLED:
         return (
             "disabled",
-            "Laya غیرفعال است؛ پیشنهاد خودکار در فرم ثبت کسب‌وکار اجرا نمی‌شود.",
+            "پیشنهاد دسته غیرفعال است (SUGGESTIONS_ENABLED=false)؛ "
+            "فرم ثبت کسب‌وکار فقط انتخاب دستی دارد.",
         )
     if result["status"] == "unavailable":
         return (
@@ -1361,6 +1477,11 @@ def _verdict(
             "Laya پاسخ نداد یا پاسخ معتبر برنگرداند؛ فرم به انتخاب دستی برمی‌گردد.",
         )
     if result["status"] == "no_match":
+        if not settings.LAYA_ENABLED:
+            return (
+                "no_match",
+                "قواعد و جاسازی متنی به تصمیم نرسیدند؛ فرم به انتخاب دستی برمی‌گردد.",
+            )
         return (
             "no_match",
             "Laya پاسخ داد اما با آستانه‌های فعلی از تصمیم‌گیری خودداری کرد.",
@@ -1369,6 +1490,11 @@ def _verdict(
         return (
             "working",
             "Laya پاسخ داد و خط لوله پیشنهاد کامل شد.",
+        )
+    if result["status"] == "ok" and not settings.LAYA_ENABLED:
+        return (
+            "local_only",
+            "پیشنهاد از لایه قواعد و جاسازی متنی ساخته شد؛ Laya خاموش است.",
         )
     if result["status"] == "ok" and health.get("status") == "ok":
         return (
@@ -1405,13 +1531,21 @@ def _tuning_hints(
     def add(severity: str, title: str, detail: str) -> None:
         hints.append({"severity": severity, "title": title, "detail": detail})
 
-    if not settings.LAYA_ENABLED:
+    if not settings.SUGGESTIONS_ENABLED:
         add(
             "critical",
-            "Laya خاموش است",
-            "برای تست، LAYA_ENABLED=true را در محیط API تنظیم و سرویس laya را اجرا کنید.",
+            "پیشنهاد دسته خاموش است",
+            "برای تست، SUGGESTIONS_ENABLED=true را در محیط API تنظیم و کانتینر api را بازسازی کنید.",
         )
         return hints
+
+    if not settings.LAYA_ENABLED:
+        add(
+            "info",
+            "Laya خاموش است",
+            "این اجرا فقط از لایه قواعد و جاسازی متنی استفاده می‌کند. "
+            "برای آزمودن Laya، LAYA_ENABLED=true و سرویس laya را اجرا کنید.",
+        )
 
     if health.get("status") == "unreachable":
         add(
@@ -1433,10 +1567,15 @@ def _tuning_hints(
             "خطای دقیق در لاگ‌های laya_* آمده است. اگر timeout است، LAYA_TIMEOUT_SECONDS یا منابع CPU را بررسی کنید.",
         )
 
-    if result["status"] == "ok" and not trace.laya_successes and effective_rules:
+    if (
+        result["status"] == "ok"
+        and not trace.laya_successes
+        and effective_rules
+        and settings.LAYA_ENABLED
+    ):
         add(
             "info",
-            "همه تصمیم‌های این اجرا با لایه قواعد گرفته شد",
+            "همه تصمیم‌های این اجرا با لایه‌های محلی گرفته شد",
             "برای دیدن نظر خام مدل، «بررسی مستقیم Laya» را روشن کنید یا لایه قواعد را خاموش کنید.",
         )
 
@@ -1617,6 +1756,7 @@ async def diagnose_category(
         "status": result["status"],
         "verdict": verdict,
         "verdict_message": verdict_message,
+        "suggestions_enabled": settings.SUGGESTIONS_ENABLED,
         "enabled": settings.LAYA_ENABLED,
         "model": settings.LAYA_MODEL,
         "elapsed_ms": total_ms,
@@ -1626,6 +1766,15 @@ async def diagnose_category(
         "taxonomy": trace.taxonomy,
         "state": {"text": trace.state, "chars": len(trace.state)},
         "suggestions": result["suggestions"],
+        "embeddings": {
+            "enabled": settings.EMBEDDINGS_ENABLED,
+            "model": settings.EMBEDDINGS_MODEL,
+            "min_similarity": settings.EMBEDDINGS_MIN_SIMILARITY,
+            # Stage payloads so the panel can show what the layer decided
+            # without parsing the event log.
+            "category": _event_data(trace, "embeddings_category") or None,
+            "subcategory": _event_data(trace, "embeddings_subcategory") or None,
+        },
         "events": trace.events,
         "probe": trace.probe,
         "tuning": hints,

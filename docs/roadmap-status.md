@@ -1,6 +1,6 @@
 # NOMAX roadmap status
 
-Last updated: 2026-11-04
+Last updated: 2026-12-02
 
 This file is the hand-off point between agent sessions. Update it at the end of
 every working session so the next agent knows what actually runs.
@@ -584,11 +584,45 @@ verified data counts and kept `/ready` green.
   direct model probe that runs even when aliases decide, and tuning hints.
   The rules/probe toggles affect only that diagnostic run.
 - 183 backend tests, 28 frontend tests, typecheck/build.
-- **Status (2026-11-04): temporarily disabled for the beta.** Local and
-  production run with `LAYA_ENABLED=false` and no sidecar; the wizard falls
-  back to the manual picker. The code and Compose profile stay for future
-  development; re-enable with `docker compose --profile laya up -d` plus
-  `LAYA_ENABLED=true`.
+- **Status: Laya itself is temporarily disabled for the beta.** Local and
+  production run with `LAYA_ENABLED=false` and no sidecar. Since 2026-12-02 the
+  rules and local embedding layers answer on their own (see the section above),
+  so the manual picker is only reached when both miss. The code and Compose
+  profile stay for future development; re-enable with
+  `docker compose --profile laya up -d` plus `LAYA_ENABLED=true`.
+
+## Post-v1 — Local embedding suggestions (2026-12-02)
+
+- Added a local static-embedding kNN layer as the third opinion after the
+  Persian alias rules and before Laya. `minishlab/blink-multilingual-64M-int8`
+  (Model2Vec, 256 dims) scores the title against every subcategory name + tag
+  document; the closest subcategory carries its category. No torch, no ONNX,
+  no network at request time.
+- It only runs when the rules miss, and its results are capped at 0.79
+  confidence: the wizard offers them as medium/opt-in and never auto-selects.
+  The same match is reused for the subcategory stage when the category came
+  from embeddings; otherwise the search is narrowed to the chosen category.
+- Benchmarked on 1225 labelled production businesses (rules only, no Laya):
+  full match 70.0% → 71.2%, 23 embedding decisions with 15 fully correct. A
+  17-way static kNN alone gets 74.5% category / 58.8% subcategory.
+  `EMBEDDINGS_MIN_SIMILARITY=0.52`; a 0.50–0.60 sweep changed the total by
+  ≤0.3 points.
+- Memory drove the model choice: the 128M-parameter float32 multilingual model
+  needed ~1.2 GB RSS (too much on the 1.9 GB VPS); the int8 64M model peaks at
+  ~450 MB and sits around ~300 MB loaded.
+- Model weights are published out-of-band into a read-only host mount
+  (`/root/embedding-cache` → `/models`) with `scripts/fetch-embedding-model.sh`;
+  the VPS still cannot reach the Hugging Face blob CDN. Loaded in a background
+  thread at startup so the first wizard request is not stalled.
+- `SUGGESTIONS_ENABLED` (default true) is the master switch for the endpoint,
+  independent of `LAYA_ENABLED`. With Laya off, the rules and embeddings answer
+  and the request only returns `no_match` when both miss; Laya is never called.
+- Admin diagnostics show `embeddings_category` / `embeddings_subcategory`
+  stages, plus a «جاسازی متنی (مدل محلی)» card with the model, similarity gate,
+  chosen category/subcategory, similarity and confidence, and a
+  `قواعد + جاسازی متنی` verdict. Deployment, verification and rollback steps
+  are in `deploy/README.md`.
+- 275 backend tests.
 
 ## UI snapshots
 

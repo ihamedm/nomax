@@ -318,11 +318,12 @@ manager (`/admin/files`) needs the `storage.manage` permission.
 Production deploy on an Ubuntu VPS behind ArvanCloud CDN, including DNS/TLS
 ordering and CDN cache rules: [`docs/deploy-biznestly.md`](docs/deploy-biznestly.md).
 
-Laya category suggestions are **temporarily disabled** for the beta (local and
-production): `LAYA_ENABLED=false` is set in `.env` / `.env.prod.example` and the
-sidecar is stopped. The wizard falls back to the manual picker and the admin
-diagnostics modal reports «Laya غیرفعال است». The implementation is kept for
-future development:
+Laya itself is **temporarily disabled** for the beta (local and production):
+`LAYA_ENABLED=false` and the sidecar is stopped. Category suggestions still
+run: the Persian rules and the local int8 embedding model answer on their own,
+and the owner only sees the manual picker when both miss. `SUGGESTIONS_ENABLED`
+is the master switch that turns suggestions off entirely. The Laya
+implementation is kept for future development:
 
 - The API does not install PyTorch; it talks HTTP to a separate `laya-serve`
   sidecar on `http://laya:8000`. The sidecar image is built from the upstream
@@ -337,7 +338,7 @@ future development:
   owner sees the normal manual picker.
 - Thresholds and the timeout live in the `LAYA_*` variables. Set
   `LAYA_RULES_ENABLED=false` to benchmark raw Laya without the Persian alias
-  layer. Admins can open **دسته‌بندی‌ها → تست Laya** to run one diagnostic
+  layer. Admins can open **دسته‌بندی‌ها → تست پیشنهاد دسته** to run one diagnostic
   request and see sidecar health, rule hits, raw Laya probabilities, threshold
   decisions, a direct model probe and tuning hints.
 
