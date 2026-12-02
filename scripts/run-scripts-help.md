@@ -54,8 +54,14 @@ docker compose -f docker-compose.prod.yml exec api \
 Finds every non-deleted business whose category is «سایر» and classifies it by
 **only the business title** (imported rows usually have no description). It runs
 the same Persian alias layer as the add-business wizard and the admin «تست
-Laya» modal — same taxonomy, same normalization, same thresholds — so Laya does
-not need to be running. Rows the alias layer is unsure about stay in «سایر».
+پیشنهاد دسته» modal — same taxonomy, same normalization, same thresholds — so
+Laya does not need to be running. Rows the alias layer is unsure about stay in
+«سایر».
+
+Most imported titles have no rule for the *subcategory* (e.g. «سالن زیبایی
+مقدم» matches the beauty category but no subcategory), so add `--embeddings` to
+give the local embedding model the wizard's second chance. Those rows are
+medium confidence; review the dry-run report first.
 
 Always run the dry run first and inspect the JSONL report.
 
@@ -68,6 +74,11 @@ docker compose -f docker-compose.prod.yml exec api \
   python /tmp/reassign_other_category.py \
     --limit 20 --report /tmp/other-reassign-dry.jsonl
 
+# Same batch, letting the embedding model fill rule misses
+docker compose -f docker-compose.prod.yml exec api \
+  python /tmp/reassign_other_category.py \
+    --limit 20 --embeddings --report /tmp/other-reassign-emb.jsonl
+
 # Apply, keeping a separate audit report
 docker compose -f docker-compose.prod.yml exec api \
   python /tmp/reassign_other_category.py \
@@ -79,12 +90,15 @@ docker compose -f docker-compose.prod.yml cp \
 ```
 
 Useful options: `--status approved` to limit the batch, `--offset` to sample a
-later slice in a dry run, and `--max-errors` to stop a broken batch. For the full
+later slice in a dry run, `--name` to debug a single business, `--embeddings` to
+fall back to the local model, and `--max-errors` to stop a broken batch. For the
+full
 apply, run without `--limit`: accepted rows leave «سایر», while skipped rows
 remain and are re-checked on the next full run. The script skips rows with
 pending owner changes unless `--include-pending` is passed. Each report line
 names the stage that declined (`no_category_rule`, `no_subcategory_rule`, ...)
-and its scores, so you can extend the aliases in
+and its scores, plus `source` (`rules` / `rules+embeddings` / `embeddings`), so
+you can extend the aliases in
 `backend/app/services/category_suggestions.py` and re-run. It does not rewrite
 tags; use the CMS subcategory tag-sync action afterwards if you want the new
 subcategory's standard tags attached.

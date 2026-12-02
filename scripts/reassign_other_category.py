@@ -1,12 +1,13 @@
 """Move businesses out of the «سایر» category using the Persian alias rules.
 
-The dashboard's «تست Laya» modal (دسته‌بندی‌ها → تست Laya) drives
+The dashboard's «تست پیشنهاد دسته» modal (دسته‌بندی‌ها) drives
 ``app.services.category_suggestions.suggest_category``: a high-precision Persian
-alias layer decides the clear rows and Laya is only the fallback for the rest.
-That function returns ``disabled`` before the alias layer when
-``LAYA_ENABLED=false``, and the sidecar is stopped on production because it is
-too CPU-heavy, so this script calls the alias layer directly instead: same
-taxonomy, same text normalization, same thresholds. No HTTP, no model.
+alias layer decides the clear rows, the local embedding model fills some rule
+misses, and Laya is only the fallback for the rest. This bulk script calls the
+same layers directly — same taxonomy, same normalization, same thresholds — so
+Laya never needs to be running. By default it is rules-only and deterministic;
+``--embeddings`` adds the wizard's second chance, which moves more rows but at
+medium confidence.
 
 Usage (inside the API container, working directory ``/app``):
 
@@ -15,6 +16,9 @@ Usage (inside the API container, working directory ``/app``):
 
     # Try a small batch first.
     python /tmp/reassign_other_category.py --limit 20
+
+    # Rules miss the subcategory on most rows; let the embedding model fill it.
+    python /tmp/reassign_other_category.py --limit 20 --embeddings
 
     # Apply the accepted predictions, keeping an audit trail.
     python /tmp/reassign_other_category.py --yes \
@@ -36,8 +40,15 @@ no probability left to threshold:
 * ``resolve_subcategory_rule`` must return a subcategory of that category:
   score >= 1.0 and a 0.5 lead over the runner-up; «سایر» is never a candidate.
 
-A row moves only when both resolvers return a winner. Every skip records the
-stage that declined and its scores in the JSONL report.
+With ``--embeddings``, a rule miss falls through to
+``category_embeddings.match_text`` exactly like the wizard: above the
+``EMBEDDINGS_MIN_SIMILARITY`` gate the closest subcategory carries its category.
+Those rows are capped at medium confidence, so review the dry-run report (the
+``source`` field says ``rules``, ``rules+embeddings`` or ``embeddings``) before
+applying them unattended.
+
+A row moves only when both stages return a winner. Every skip records the stage
+that declined and its scores in the JSONL report.
 
 The parent category always moves with the subcategory, because a subcategory
 belongs to exactly one category in the taxonomy. ``business_subcategories`` is
@@ -63,7 +74,7 @@ import sqlalchemy as sa
 from app.db.session import AsyncSessionLocal
 from app.models.business import Business, BusinessStatus
 from app.models.category import Category, Subcategory
-from app.services import map_cache
+from app.services import category_embeddings, map_cache
 from app.services.category_suggestions import (
     TaxonomyCategory,
     TaxonomySubcategory,
@@ -116,6 +127,7 @@ async def _load_rows(
     include_pending: bool,
     offset: int,
     limit: int | None,
+    name: str | None = None,
 ):
     stmt = (
         sa.select(
@@ -133,6 +145,8 @@ async def _load_rows(
     )
     if statuses:
         stmt = stmt.where(Business.status.in_(statuses))
+    if name:
+        stmt = stmt.where(Business.name.ilike(f"%{name}%"))
     if not include_pending:
         stmt = stmt.where(Business.pending_changes.is_(None))
     if offset:
@@ -142,23 +156,37 @@ async def _load_rows(
     return (await session.execute(stmt)).all()
 
 
-def _choose(
+async def _choose(
     name: str,
     choice_categories: list[TaxonomyCategory],
+    *,
+    use_embeddings: bool,
 ) -> tuple[
     TaxonomyCategory | None,
     TaxonomySubcategory | None,
     float,
     float,
     str | None,
+    str,
 ]:
-    """Run the two rule stages. Returns (category, subcategory, scores, reason)."""
+    """Run the two rule stages, optionally falling back to embeddings.
+
+    Returns (category, subcategory, scores, reason, source). ``source`` is one
+    of ``rules``, ``rules+embeddings`` or ``embeddings`` for the audit report.
+    """
     text = _normalize_text(name)
     category, _shortlist, category_score = resolve_category_rule(
         text, choice_categories
     )
+    source = "rules"
+    embedding_match = None
+    if category is None and use_embeddings:
+        embedding_match = await category_embeddings.match_text(text, choice_categories)
+        if embedding_match is not None:
+            category, _embedded_subcategory, category_score = embedding_match
+            source = "embeddings"
     if category is None:
-        return None, None, category_score, 0.0, "no_category_rule"
+        return None, None, category_score, 0.0, "no_category_rule", source
 
     subcategories = [
         subcategory
@@ -166,12 +194,32 @@ def _choose(
         if subcategory.slug != "other"
     ]
     if not subcategories:
-        return category, None, category_score, 0.0, "category_only"
+        return category, None, category_score, 0.0, "category_only", source
 
     subcategory, subcategory_score = resolve_subcategory_rule(text, subcategories)
+    if subcategory is None and use_embeddings:
+        # Same second chance as the wizard: reuse the category-stage match when
+        # it landed on this category, otherwise ask only about its subcategories.
+        if embedding_match is not None and embedding_match[0].id == category.id:
+            subcategory, subcategory_score = embedding_match[1], embedding_match[2]
+        else:
+            match = await category_embeddings.match_text(
+                text, choice_categories, subcategories
+            )
+            if match is not None:
+                subcategory, subcategory_score = match[1], match[2]
+        if subcategory is not None and source == "rules":
+            source = "rules+embeddings"
     if subcategory is None:
-        return category, None, category_score, subcategory_score, "no_subcategory_rule"
-    return category, subcategory, category_score, subcategory_score, None
+        return (
+            category,
+            None,
+            category_score,
+            subcategory_score,
+            "no_subcategory_rule",
+            source,
+        )
+    return category, subcategory, category_score, subcategory_score, None, source
 
 
 async def _apply(
@@ -226,6 +274,7 @@ def _record(
     category_score: float,
     subcategory_score: float,
     elapsed_ms: int,
+    source: str | None = None,
 ) -> dict:
     return {
         "business_id": str(row.id),
@@ -235,6 +284,7 @@ def _record(
         "previous_subcategory_id": row.subcategory_id,
         "decision": decision,
         "reason": reason,
+        "source": source,
         "predicted_category": (
             {"id": category.id, "slug": category.slug, "name": category.name}
             if category is not None
@@ -282,6 +332,7 @@ async def run(args: argparse.Namespace) -> int:
                 include_pending=args.include_pending,
                 offset=args.offset,
                 limit=args.limit,
+                name=args.name,
             )
             choice_categories = [
                 category
@@ -297,14 +348,24 @@ async def run(args: argparse.Namespace) -> int:
                 return 0
             print(
                 f"found {total} businesses in «سایر» "
-                f"(rules only, Laya not used; {len(choice_categories)} categories)"
+                f"({'rules + embeddings' if args.embeddings else 'rules only'}, "
+                f"Laya not used; {len(choice_categories)} categories)"
             )
 
             for index, row in enumerate(rows, start=1):
                 started = time.perf_counter()
                 try:
-                    category, subcategory, category_score, subcategory_score, reason = (
-                        _choose(row.name, choice_categories)
+                    (
+                        category,
+                        subcategory,
+                        category_score,
+                        subcategory_score,
+                        reason,
+                        source,
+                    ) = await _choose(
+                        row.name,
+                        choice_categories,
+                        use_embeddings=args.embeddings,
                     )
                 except Exception as exc:  # noqa: BLE001 - keep the batch alive
                     errors += 1
@@ -394,6 +455,7 @@ async def run(args: argparse.Namespace) -> int:
                                 category_score=category_score,
                                 subcategory_score=subcategory_score,
                                 elapsed_ms=elapsed_ms,
+                                source=source,
                             ),
                             ensure_ascii=False,
                         )
@@ -408,7 +470,8 @@ async def run(args: argparse.Namespace) -> int:
                             f"[{index}/{total}] {decision.upper():11} "
                             f"{row.name} -> {category.name} / {subcategory.name} "
                             f"(cat_score={category_score:.2f}, "
-                            f"sub_score={subcategory_score:.2f}){suffix}"
+                            f"sub_score={subcategory_score:.2f}, "
+                            f"source={source}){suffix}"
                         )
                     else:
                         print(f"[{index}/{total}] SKIPPED     {row.name} ({reason})")
@@ -460,8 +523,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="reassign-other-category",
         description=(
-            "Use the Persian alias rules to move businesses out of «سایر» into "
-            "a confident subcategory; skip everything else. Laya is not used."
+            "Use the Persian alias rules (and optionally the local embedding "
+            "model) to move businesses out of «سایر» into a confident "
+            "subcategory; skip everything else. Laya is not used."
         ),
     )
     parser.add_argument(
@@ -496,6 +560,20 @@ def main(argv: list[str] | None = None) -> int:
         "--include-pending",
         action="store_true",
         help="also process rows with pending owner changes (skipped by default)",
+    )
+    parser.add_argument(
+        "--name",
+        default=None,
+        help="only process businesses whose name contains this text (debugging)",
+    )
+    parser.add_argument(
+        "--embeddings",
+        action="store_true",
+        help=(
+            "fall back to the local embedding model when the rules miss a "
+            "category or subcategory (same second chance as the wizard; "
+            "medium confidence, loads the model on first use)"
+        ),
     )
     parser.add_argument(
         "--report",
