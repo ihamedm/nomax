@@ -59,9 +59,10 @@ Laya does not need to be running. Rows the alias layer is unsure about stay in
 «سایر».
 
 Most imported titles have no rule for the *subcategory* (e.g. «سالن زیبایی
-مقدم» matches the beauty category but no subcategory), so add `--embeddings` to
-give the local embedding model the wizard's second chance. Those rows are
-medium confidence; review the dry-run report first.
+مقدم» matches the beauty category but no subcategory), so a rule miss falls
+through to the local embedding model — the same second chance the wizard takes.
+Those rows are medium confidence; review the dry-run report first. Pass
+`--no-embeddings` for a deterministic, rules-only run.
 
 Always run the dry run first and inspect the JSONL report.
 
@@ -74,10 +75,10 @@ docker compose -f docker-compose.prod.yml exec api \
   python /tmp/reassign_other_category.py \
     --limit 20 --report /tmp/other-reassign-dry.jsonl
 
-# Same batch, letting the embedding model fill rule misses
+# Rules only, no model
 docker compose -f docker-compose.prod.yml exec api \
   python /tmp/reassign_other_category.py \
-    --limit 20 --embeddings --report /tmp/other-reassign-emb.jsonl
+    --limit 20 --no-embeddings --report /tmp/other-reassign-rules.jsonl
 
 # Apply, keeping a separate audit report
 docker compose -f docker-compose.prod.yml exec api \
@@ -90,8 +91,8 @@ docker compose -f docker-compose.prod.yml cp \
 ```
 
 Useful options: `--status approved` to limit the batch, `--offset` to sample a
-later slice in a dry run, `--name` to debug a single business, `--embeddings` to
-fall back to the local model, and `--max-errors` to stop a broken batch. For the
+later slice in a dry run, `--name` to debug a single business, `--no-embeddings`
+to disable the local model, and `--max-errors` to stop a broken batch. For the
 full
 apply, run without `--limit`: accepted rows leave «سایر», while skipped rows
 remain and are re-checked on the next full run. The script skips rows with

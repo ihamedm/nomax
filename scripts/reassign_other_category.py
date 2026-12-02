@@ -5,9 +5,9 @@ The dashboard's «تست پیشنهاد دسته» modal (دسته‌بندی‌
 alias layer decides the clear rows, the local embedding model fills some rule
 misses, and Laya is only the fallback for the rest. This bulk script calls the
 same layers directly — same taxonomy, same normalization, same thresholds — so
-Laya never needs to be running. By default it is rules-only and deterministic;
-``--embeddings`` adds the wizard's second chance, which moves more rows but at
-medium confidence.
+Laya never needs to be running. A rule miss falls through to the local embedding
+model (the same second chance the wizard takes), which moves more rows at medium
+confidence; ``--no-embeddings`` keeps it deterministic and rules-only.
 
 Usage (inside the API container, working directory ``/app``):
 
@@ -17,8 +17,8 @@ Usage (inside the API container, working directory ``/app``):
     # Try a small batch first.
     python /tmp/reassign_other_category.py --limit 20
 
-    # Rules miss the subcategory on most rows; let the embedding model fill it.
-    python /tmp/reassign_other_category.py --limit 20 --embeddings
+    # Rules only, no model: deterministic but skips rule-miss subcategories.
+    python /tmp/reassign_other_category.py --limit 20 --no-embeddings
 
     # Apply the accepted predictions, keeping an audit trail.
     python /tmp/reassign_other_category.py --yes \
@@ -40,7 +40,7 @@ no probability left to threshold:
 * ``resolve_subcategory_rule`` must return a subcategory of that category:
   score >= 1.0 and a 0.5 lead over the runner-up; «سایر» is never a candidate.
 
-With ``--embeddings``, a rule miss falls through to
+Unless ``--no-embeddings`` is passed, a rule miss falls through to
 ``category_embeddings.match_text`` exactly like the wizard: above the
 ``EMBEDDINGS_MIN_SIMILARITY`` gate the closest subcategory carries its category.
 Those rows are capped at medium confidence, so review the dry-run report (the
@@ -348,7 +348,7 @@ async def run(args: argparse.Namespace) -> int:
                 return 0
             print(
                 f"found {total} businesses in «سایر» "
-                f"({'rules + embeddings' if args.embeddings else 'rules only'}, "
+                f"({'rules only' if args.no_embeddings else 'rules + embeddings'}, "
                 f"Laya not used; {len(choice_categories)} categories)"
             )
 
@@ -365,7 +365,7 @@ async def run(args: argparse.Namespace) -> int:
                     ) = await _choose(
                         row.name,
                         choice_categories,
-                        use_embeddings=args.embeddings,
+                        use_embeddings=not args.no_embeddings,
                     )
                 except Exception as exc:  # noqa: BLE001 - keep the batch alive
                     errors += 1
@@ -567,12 +567,11 @@ def main(argv: list[str] | None = None) -> int:
         help="only process businesses whose name contains this text (debugging)",
     )
     parser.add_argument(
-        "--embeddings",
+        "--no-embeddings",
         action="store_true",
         help=(
-            "fall back to the local embedding model when the rules miss a "
-            "category or subcategory (same second chance as the wizard; "
-            "medium confidence, loads the model on first use)"
+            "skip the local embedding fallback and use the rules alone "
+            "(deterministic, but skips rows whose subcategory the rules miss)"
         ),
     )
     parser.add_argument(

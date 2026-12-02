@@ -112,7 +112,11 @@ def _load():
 
             _embedder = StaticModel.from_pretrained(_model_path())
         except Exception as exc:  # noqa: BLE001 - any failure must degrade
-            logger.warning("category embeddings unavailable: %s", exc)
+            # Sticky: the layer stays off until the process restarts, so a
+            # half-copied cache at boot is not retried on every request.
+            logger.warning(
+                "category embeddings unavailable, layer off until restart: %s", exc
+            )
             _load_failed = True
             return None
     return _embedder
