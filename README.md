@@ -85,7 +85,8 @@ docker compose exec api python -m app.cli create-superadmin \
 
 `VITE_NESHAN_MAP_KEY` is compiled into the web bundle. After changing it in
 `.env`, rebuild that image (`docker compose up -d --build web`); restarting the
-container alone keeps the old bundle.
+container alone keeps the old bundle. Maps use OpenStreetMap + Leaflet by
+default; set `VITE_MAP_PROVIDER=neshan` (with a key) to switch back.
 
 Then sign in at <http://localhost:8080/login> with that phone number. In local
 development the OTP is shown on the login screen; a superadmin can also inspect

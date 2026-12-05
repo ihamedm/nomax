@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 import type { Coordinates } from "@/types";
 
 import { getNeshanKey, loadNeshanSdk } from "./neshan";
+import { OSM_ATTRIBUTION, OSM_TILE_URL, getMapProvider, loadOsmSdk } from "./osm";
 
 export interface MapMarker {
   id: string;
@@ -133,6 +134,7 @@ export function NeshanMap({
 }: NeshanMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<any>(null);
+  const libRef = useRef<Leaflet | null>(null);
   const layerRef = useRef<any>(null);
   const pickerRef = useRef<any>(null);
   const fittedRef = useRef(false);
@@ -149,12 +151,13 @@ export function NeshanMap({
   pickerMoveRef.current = onPickerMove;
   viewportRef.current = onViewportChange;
 
-  const key = getNeshanKey();
+  const useNeshan = getMapProvider() === "neshan";
+  const key = useNeshan ? getNeshanKey() : "";
 
   useEffect(() => {
     let cancelled = false;
 
-    if (!key) {
+    if (useNeshan && !key) {
       setError(
         "کلید نقشه در بسته برنامه نیست. VITE_NESHAN_MAP_KEY را تنظیم و برنامه را دوباره بسازید (Docker: docker compose up -d --build web).",
       );
@@ -164,13 +167,14 @@ export function NeshanMap({
     setError(null);
     setReady(false);
 
-    loadNeshanSdk()
+    const loader = useNeshan ? loadNeshanSdk() : loadOsmSdk();
+
+    loader
       .then((L) => {
         if (cancelled || !containerRef.current) return;
+        libRef.current = L;
 
-        const map = new L.Map(containerRef.current, {
-          key,
-          maptype: "dreamy",
+        const options = {
           center: [center.lat, center.lng],
           zoom,
           zoomSnap: 0.25,
@@ -181,7 +185,18 @@ export function NeshanMap({
           boxZoom: interactive,
           keyboard: interactive,
           touchZoom: interactive,
-        });
+        };
+
+        const map = useNeshan
+          ? new L.Map(containerRef.current, { ...options, key, maptype: "dreamy" })
+          : L.map(containerRef.current, { ...options, maxZoom: 19 });
+
+        if (!useNeshan) {
+          L.tileLayer(OSM_TILE_URL, {
+            attribution: OSM_ATTRIBUTION,
+            maxZoom: 19,
+          }).addTo(map);
+        }
 
         mapRef.current = map;
         layerRef.current = L.layerGroup().addTo(map);
@@ -235,13 +250,14 @@ export function NeshanMap({
         mapRef.current = null;
       }
       layerRef.current = null;
+      libRef.current = null;
       pickerRef.current = null;
       fittedRef.current = false;
       setReady(false);
     };
-    // Re-create only when the key changes; center/zoom/markers are synced below.
+    // Re-create only when the provider or key changes; center/zoom/markers are synced below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, useNeshan]);
 
   useEffect(() => {
     if (!mapRef.current || !ready) return;
@@ -270,7 +286,7 @@ export function NeshanMap({
 
   useEffect(() => {
     if (!ready || !layerRef.current || !mapRef.current) return;
-    const L = (window as Window & { L?: Leaflet }).L;
+    const L = libRef.current;
     if (!L) return;
 
     const layer = layerRef.current;
@@ -310,7 +326,7 @@ export function NeshanMap({
 
   useEffect(() => {
     if (!ready || !mapRef.current) return;
-    const L = (window as Window & { L?: Leaflet }).L;
+    const L = libRef.current;
     if (!L) return;
 
     if (!pickerMarker) {
@@ -341,7 +357,12 @@ export function NeshanMap({
 
   return (
     <div className={cn("relative isolate z-0 overflow-hidden rounded-2xl bg-slate-100", className)}>
-      <div ref={containerRef} className="h-full w-full" aria-label="نقشه نشان" role="application" />
+      <div
+        ref={containerRef}
+        className="h-full w-full"
+        aria-label={useNeshan ? "نقشه نشان" : "نقشه"}
+        role="application"
+      />
       {!ready && !error && (
         <div className="absolute inset-0 flex items-center justify-center bg-slate-100 text-brand-600">
           <Spinner />

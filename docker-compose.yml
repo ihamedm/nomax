@@ -189,6 +189,7 @@ services:
         # is compiled out of the bundle.
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
         VITE_APP_ENV: ${VITE_APP_ENV:-production}
+        VITE_MAP_PROVIDER: ${VITE_MAP_PROVIDER:-osm}
         VITE_NESHAN_MAP_KEY: ${VITE_NESHAN_MAP_KEY:-}
         VITE_MAP_CENTER_LAT: ${VITE_MAP_CENTER_LAT:-30.5959}
         VITE_MAP_CENTER_LNG: ${VITE_MAP_CENTER_LNG:-50.2417}

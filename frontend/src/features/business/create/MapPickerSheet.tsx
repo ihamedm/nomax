@@ -9,6 +9,7 @@ import { normalizeAddress } from "@/lib/format";
 import { geolocationNeedsPrompt } from "@/lib/geolocation";
 import { useUi } from "@/stores/ui";
 import { NeshanMap } from "@/features/map/NeshanMap";
+import { getMapProvider } from "@/features/map/osm";
 import type { Coordinates } from "@/types";
 
 import { BEHBAHAN_CENTER } from "./types";
@@ -391,7 +392,9 @@ export function MapPickerSheet({
           تأیید موقعیت
         </Button>
         <p className="mt-2 text-center text-[9px] text-slate-400">
-          © Neshan · © OpenStreetMap contributors
+          {getMapProvider() === "neshan"
+            ? "© Neshan · © OpenStreetMap contributors"
+            : "© OpenStreetMap contributors"}
         </p>
       </div>
     </div>
