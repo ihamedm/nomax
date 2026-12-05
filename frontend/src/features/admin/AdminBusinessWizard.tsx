@@ -1069,6 +1069,8 @@ export function AdminBusinessWizard({
         open={mapOpen}
         address={state.address}
         value={state.geo}
+        showNearbyToggle
+        excludeBusinessId={business?.id}
         onClose={() => setMapOpen(false)}
         onConfirm={(address, geo) => {
           patch({ address: address || state.address, geo });

@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button, Spinner } from "@/components/ui/button";
 import { SearchIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 import { api, errorMessage } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { normalizeAddress } from "@/lib/format";
+import { fa, normalizeAddress } from "@/lib/format";
 import { geolocationNeedsPrompt } from "@/lib/geolocation";
 import { useUi } from "@/stores/ui";
-import { NeshanMap } from "@/features/map/NeshanMap";
+import { NeshanMap, type MapMarker } from "@/features/map/NeshanMap";
 import { getMapProvider } from "@/features/map/osm";
-import type { Coordinates } from "@/types";
+import type { BusinessListItem, Coordinates } from "@/types";
 
 import { BEHBAHAN_CENTER } from "./types";
 
@@ -32,6 +32,13 @@ interface MapPickerSheetProps {
   /** Copy is overridable so the same picker can be used for quote requests. */
   title?: string;
   locationLabel?: string;
+  /**
+   * Admin-only: show approved businesses within 100 m of the pin so the
+   * admin can place a shop among its neighbours.
+   */
+  showNearbyToggle?: boolean;
+  /** The business being edited should not appear among its own neighbours. */
+  excludeBusinessId?: string;
 }
 
 function shortAddress(value: string): string {
@@ -89,6 +96,8 @@ export function MapPickerSheet({
   onConfirm,
   title = "موقعیت کسب‌وکار",
   locationLabel = "موقعیت کسب‌وکار",
+  showNearbyToggle = false,
+  excludeBusinessId,
 }: MapPickerSheetProps) {
   const toast = useToast();
   const [query, setQuery] = useState(address);
@@ -101,6 +110,11 @@ export function MapPickerSheet({
   const [searching, setSearching] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showNearby, setShowNearby] = useState(false);
+  const [nearby, setNearby] = useState<BusinessListItem[]>([]);
+  const [nearbyLoading, setNearbyLoading] = useState(false);
+  const [nearbyFailed, setNearbyFailed] = useState(false);
+  const nearbySeq = useRef(0);
   const lastSearched = useRef("");
   const searchSeq = useRef(0);
   // A pin moved inside the map should replace the address text with the
@@ -167,6 +181,10 @@ export function MapPickerSheet({
     setError(null);
     setResolvedAddress(initialAddress);
     setNearLabel(initialAddress ? `نزدیک ${shortAddress(initialAddress)}` : locationLabel);
+    setShowNearby(false);
+    setNearby([]);
+    setNearbyLoading(false);
+    setNearbyFailed(false);
     lastSearched.current = initialAddress;
     if (!value && initialAddress.length >= 3) void search(initialAddress);
     // Only re-initialise when the sheet opens.
@@ -221,6 +239,68 @@ export function MapPickerSheet({
     };
   }, [marker, open]);
 
+  // Admin-only: approved shops within 100 m, so the pin can be placed in the
+  // right spot in a row of neighbouring businesses. Debounced because the pin
+  // follows map clicks and drags.
+  useEffect(() => {
+    if (!open || !showNearby) {
+      nearbySeq.current += 1;
+      setNearby((previous) => (previous.length === 0 ? previous : []));
+      setNearbyLoading(false);
+      setNearbyFailed(false);
+      return;
+    }
+    if (!marker) return;
+
+    const request = ++nearbySeq.current;
+    setNearbyLoading(true);
+    setNearbyFailed(false);
+    setNearby([]);
+    const timer = window.setTimeout(async () => {
+      try {
+        const data = await api<{ items: BusinessListItem[] }>(
+          `/businesses?lat=${marker.lat}&lng=${marker.lng}&radius_km=0.1&limit=50&sort=nearest`,
+        );
+        if (request !== nearbySeq.current) return;
+        setNearby(data.items.filter((item) => item.id !== excludeBusinessId));
+      } catch {
+        if (request === nearbySeq.current) {
+          setNearby([]);
+          setNearbyFailed(true);
+        }
+      } finally {
+        if (request === nearbySeq.current) setNearbyLoading(false);
+      }
+    }, 400);
+
+    return () => window.clearTimeout(timer);
+    // The pin's coordinates are the only marker fields this fetch needs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, showNearby, marker?.lat, marker?.lng, excludeBusinessId]);
+
+  const nearbyMarkers = useMemo<MapMarker[]>(
+    () =>
+      nearby.flatMap((item) =>
+        item.geo
+          ? [
+              {
+                id: item.id,
+                lat: item.geo.lat,
+                lng: item.geo.lng,
+                title: item.name,
+                subtitle:
+                  item.distance_m === null
+                    ? undefined
+                    : `${fa(Math.round(item.distance_m))} متر`,
+                color: "#f59e0b",
+                compact: true,
+              },
+            ]
+          : [],
+      ),
+    [nearby],
+  );
+
   function pick(result: GeocodeResult) {
     setMarker({ lat: result.lat, lng: result.lng });
     setCenter({ lat: result.lat, lng: result.lng });
@@ -269,6 +349,14 @@ export function MapPickerSheet({
 
   if (!open) return null;
 
+  const nearbyHint = nearbyFailed
+    ? "دریافت کسب‌وکارهای نزدیک ناموفق بود."
+    : !marker
+      ? "ابتدا موقعیت را روی نقشه انتخاب کنید."
+      : nearby.length === 0
+        ? "کسب‌وکاری در ۱۰۰ متری این نقطه ثبت نشده است."
+        : null;
+
   return (
     <div className="fixed inset-0 z-50 overflow-hidden bg-slate-200">
       <div className="absolute inset-0 z-0">
@@ -285,6 +373,7 @@ export function MapPickerSheet({
             pickedRef.current = true;
             setMarker(coords);
           }}
+          markers={nearbyMarkers}
         />
       </div>
 
@@ -314,6 +403,39 @@ export function MapPickerSheet({
         </button>
 
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200" />
+
+        {showNearbyToggle && (
+          <div className="mb-2 rounded-2xl bg-slate-50 px-3 py-2">
+            <div className="flex items-center justify-between gap-3">
+              <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-bold text-slate-700">
+                کسب‌وکارهای نزدیک
+                <span className="font-medium text-slate-400">(تا ۱۰۰ متر)</span>
+                {showNearby && nearbyLoading && <Spinner />}
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={showNearby}
+                aria-label="نمایش کسب‌وکارهای نزدیک"
+                onClick={() => setShowNearby((value) => !value)}
+                className={cn(
+                  "relative h-5 w-9 shrink-0 rounded-full transition-colors",
+                  showNearby ? "bg-[#12b886]" : "bg-slate-300",
+                )}
+              >
+                <span
+                  className={cn(
+                    "absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-xs transition-all",
+                    showNearby ? "right-0.5" : "right-[18px]",
+                  )}
+                />
+              </button>
+            </div>
+            {showNearby && !nearbyLoading && nearbyHint && (
+              <p className="mt-1 text-[10px] text-slate-400">{nearbyHint}</p>
+            )}
+          </div>
+        )}
 
         <div className="flex items-center justify-end gap-1.5">
           <PinFilled className="h-4 w-4 shrink-0 text-rose-500" />
