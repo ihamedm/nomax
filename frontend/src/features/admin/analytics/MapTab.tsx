@@ -2,7 +2,16 @@ import { useMemo, useState } from "react";
 
 import { cn } from "@/lib/cn";
 import { toFa } from "@/lib/digits";
-import { NeshanMap, type MapMarker } from "@/features/map/NeshanMap";
+import { NeshanMap, type MapMarker, type MapViewport } from "@/features/map/NeshanMap";
+import { INITIAL_MAP_VIEWPORT } from "@/features/map/city";
+import {
+  buildClusterIndex,
+  clusteredFeatures,
+  clusterZoomTarget,
+  isClusterFeature,
+} from "@/features/map/clustering";
+import type { MapPoint } from "@/features/map/types";
+import type { Coordinates } from "@/types";
 import type { AnalyticsMapData } from "./types";
 
 const COLORS = {
@@ -26,18 +35,64 @@ export function MapTab({ data }: { data: AnalyticsMapData }) {
     quote: true,
     urgent: true,
   });
+  // Same viewport-clustered behaviour as the public /search map: clusters
+  // below zoom 17, individual dots at street level.
+  const [viewport, setViewport] = useState<MapViewport>(INITIAL_MAP_VIEWPORT);
+  const [camera, setCamera] = useState<{ center: Coordinates; zoom: number } | null>(null);
+
+  const businessPoints = useMemo<MapPoint[]>(
+    () =>
+      data.businesses.map((business) => ({
+        id: business.id,
+        slug: business.slug,
+        name: business.name,
+        lat: business.lat,
+        lng: business.lng,
+        address: "",
+        rating_avg: 0,
+        rating_count: 0,
+        is_24h: false,
+        is_verified: true,
+        category: {
+          id: 0,
+          slug: "",
+          name: business.category_name,
+          icon: business.category_icon,
+        },
+      })),
+    [data.businesses],
+  );
+  const businessIndex = useMemo(() => buildClusterIndex(businessPoints), [businessPoints]);
 
   const markers = useMemo<MapMarker[]>(() => {
-    const businessMarkers: MapMarker[] = visible.business
-      ? data.businesses.map((business) => ({
-          id: `business:${business.id}`,
-          lat: business.lat,
-          lng: business.lng,
-          title: business.name,
-          subtitle: `${business.category_icon} ${business.category_name}`,
-          color: COLORS.business,
-        }))
-      : [];
+    const businessMarkers: MapMarker[] =
+      visible.business && businessIndex
+        ? clusteredFeatures(businessIndex, viewport).map((feature) => {
+            const [lng, lat] = feature.geometry.coordinates;
+            if (isClusterFeature(feature)) {
+              const { cluster_id, point_count } = feature.properties;
+              return {
+                id: `business-cluster-${cluster_id}`,
+                lat,
+                lng,
+                count: point_count,
+                expansionZoom: businessIndex.getClusterExpansionZoom(cluster_id),
+                title: `${toFa(point_count)} کسب‌وکار`,
+                color: COLORS.business,
+              };
+            }
+            const point = feature.properties;
+            return {
+              id: `business:${point.id}`,
+              lat,
+              lng,
+              title: point.name,
+              subtitle: `${point.category?.icon ?? ""} ${point.category?.name ?? ""}`.trim(),
+              color: COLORS.business,
+              compact: viewport.zoom >= 17,
+            };
+          })
+        : [];
     const quoteMarkers: MapMarker[] = visible.quote
       ? data.quotes.map((quote) => ({
           id: `quote:${quote.id}`,
@@ -65,7 +120,43 @@ export function MapTab({ data }: { data: AnalyticsMapData }) {
         }))
       : [];
     return [...businessMarkers, ...quoteMarkers, ...urgentMarkers];
+  }, [businessIndex, viewport, visible, data.quotes, data.urgent_quotes]);
+
+  const allBounds = useMemo<[[number, number], [number, number]] | null>(() => {
+    const points = [
+      ...(visible.business ? data.businesses : []),
+      ...(visible.quote ? data.quotes : []),
+      ...(visible.urgent ? data.urgent_quotes : []),
+    ];
+    if (points.length === 0) return null;
+    let south = 90;
+    let north = -90;
+    let west = 180;
+    let east = -180;
+    for (const point of points) {
+      south = Math.min(south, point.lat);
+      north = Math.max(north, point.lat);
+      west = Math.min(west, point.lng);
+      east = Math.max(east, point.lng);
+    }
+    return [
+      [south, west],
+      [north, east],
+    ];
   }, [data, visible]);
+
+  function handleViewportChange(next: MapViewport) {
+    setViewport(next);
+    // One-shot: after the "show all" fit lands, leave panning to the admin.
+    if (fitAll) setFitAll(false);
+  }
+
+  function handleClusterClick(marker: MapMarker) {
+    setCamera({
+      center: { lat: marker.lat, lng: marker.lng },
+      zoom: clusterZoomTarget(viewport.zoom, marker.expansionZoom),
+    });
+  }
 
   const counts: Record<Layer, number> = {
     business: data.businesses.length,
@@ -77,11 +168,13 @@ export function MapTab({ data }: { data: AnalyticsMapData }) {
   return (
     <div className="relative h-[calc(100dvh-13rem)] min-h-[480px] overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
       <NeshanMap
-        center={{ lat: 30.638, lng: 50.838 }}
-        zoom={13}
+        center={camera?.center ?? INITIAL_MAP_VIEWPORT.center}
+        zoom={camera?.zoom ?? INITIAL_MAP_VIEWPORT.zoom}
         className="h-full w-full rounded-none"
         markers={markers}
-        fitToMarkers={fitAll}
+        onViewportChange={handleViewportChange}
+        onClusterClick={handleClusterClick}
+        fitBounds={fitAll ? allBounds : null}
       />
 
       <div className="absolute right-3 top-3 z-20 w-56 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-lg backdrop-blur">

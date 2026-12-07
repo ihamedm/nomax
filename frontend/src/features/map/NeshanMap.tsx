@@ -43,8 +43,12 @@ interface NeshanMapProps {
   fitToMarkers?: boolean;
   /** Fit the city once on mount, then leave camera moves to center/zoom. */
   initialBounds?: [[number, number], [number, number]];
+  /** Fit these bounds whenever they change (e.g. a "show all" button). */
+  fitBounds?: [[number, number], [number, number]] | null;
   onMapClick?: (coords: Coordinates) => void;
   onMarkerClick?: (marker: MapMarker) => void;
+  /** Cluster markers get their own handler so normal markers keep popups. */
+  onClusterClick?: (marker: MapMarker) => void;
   /** Fires after pan/zoom so callers can fetch only the visible area. */
   onViewportChange?: (viewport: MapViewport) => void;
   pickerMarker?: Coordinates | null;
@@ -126,8 +130,10 @@ export function NeshanMap({
   interactive = true,
   fitToMarkers = false,
   initialBounds,
+  fitBounds,
   onMapClick,
   onMarkerClick,
+  onClusterClick,
   onViewportChange,
   pickerMarker,
   onPickerMove,
@@ -140,6 +146,7 @@ export function NeshanMap({
   const fittedRef = useRef(false);
   const clickRef = useRef(onMapClick);
   const markerClickRef = useRef(onMarkerClick);
+  const clusterClickRef = useRef(onClusterClick);
   const pickerMoveRef = useRef(onPickerMove);
   const viewportRef = useRef(onViewportChange);
   const viewportFrame = useRef(0);
@@ -148,6 +155,7 @@ export function NeshanMap({
 
   clickRef.current = onMapClick;
   markerClickRef.current = onMarkerClick;
+  clusterClickRef.current = onClusterClick;
   pickerMoveRef.current = onPickerMove;
   viewportRef.current = onViewportChange;
 
@@ -269,6 +277,13 @@ export function NeshanMap({
     mapRef.current.setView([center.lat, center.lng], zoom);
   }, [center.lat, center.lng, zoom, ready, initialBounds]);
 
+  // "Show all" fit. Callers pass stable bounds so this only runs when the
+  // camera should actually move.
+  useEffect(() => {
+    if (!ready || !mapRef.current || !fitBounds) return;
+    mapRef.current.fitBounds(fitBounds, { padding: [28, 28], maxZoom: 15 });
+  }, [fitBounds, ready]);
+
   // The map often mounts inside tabs/sheets whose width settles one frame
   // later. Without invalidateSize the tile pane can stay at the old size.
   useEffect(() => {
@@ -305,7 +320,9 @@ export function NeshanMap({
         title: marker.title ?? "",
         zIndexOffset: marker.count !== undefined ? 500 : marker.zIndexOffset ?? 0,
       });
-      if (markerClickRef.current) {
+      if (marker.count !== undefined && clusterClickRef.current) {
+        instance.on("click", () => clusterClickRef.current?.(marker));
+      } else if (markerClickRef.current) {
         instance.on("click", () => markerClickRef.current?.(marker));
       } else {
         instance.bindPopup(popupElement(marker));
