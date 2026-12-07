@@ -289,3 +289,64 @@ async def test_map_search_matches_description_tags_and_owner(
 
 def test_snapshot_capacity_covers_next_year():
     assert map_cache.MAX_CACHED_POINTS >= 10000
+
+
+async def _map_jobs(db_session):
+    return (
+        await db_session.execute(
+            sa.select(ScheduledJob).where(ScheduledJob.type == map_cache.JOB_TYPE)
+        )
+    ).scalars().all()
+
+
+@pytest.mark.asyncio
+async def test_creating_a_business_queues_a_map_refresh(
+    client, db_session, create_user
+):
+    owner = await create_user("09123330001", UserRole.OWNER)
+    category, subcategory = await _catalog(db_session)
+
+    response = await client.post(
+        "/api/v1/businesses",
+        json={
+            "name": "کسب‌وکار تازه",
+            "category_id": category.id,
+            "subcategory_id": subcategory.id if subcategory else None,
+            "address": "بهبهان، خیابان اصلی",
+            "geo_lat": BEHBAHAN["lat"],
+            "geo_lng": BEHBAHAN["lng"],
+        },
+        headers=auth(owner),
+    )
+    assert response.status_code == 200
+
+    jobs = await _map_jobs(db_session)
+    assert len(jobs) == 1
+    assert jobs[0].status == "pending"
+
+
+@pytest.mark.asyncio
+async def test_updating_an_approved_business_queues_a_map_refresh(
+    client, db_session, create_user
+):
+    admin = await create_user(
+        "09123330002", UserRole.ADMIN, permissions=["business.update"]
+    )
+    owner = await create_user("09123330003", UserRole.OWNER)
+    category, subcategory = await _catalog(db_session)
+    business = await _business(
+        db_session, owner, category, subcategory,
+        slug="rename-me", name="نام قدیمی",
+        lat=BEHBAHAN["lat"], lng=BEHBAHAN["lng"],
+    )
+
+    response = await client.patch(
+        f"/api/v1/admin/businesses/{business.id}",
+        json={"name": "نام تازه"},
+        headers=auth(admin),
+    )
+    assert response.status_code == 200
+
+    jobs = await _map_jobs(db_session)
+    assert len(jobs) == 1
+    assert jobs[0].status == "pending"

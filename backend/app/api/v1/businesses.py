@@ -633,6 +633,8 @@ async def create_business(
         user.role = UserRole.OWNER
         await session.flush()
 
+    # The public map is a Redis snapshot; rebuild it from the worker.
+    await map_cache.enqueue_refresh(session)
     await session.commit()
     await session.refresh(business)
     data = _business_payload(BusinessHit(business=business), detail=True)
@@ -724,6 +726,7 @@ async def update_business_status(
             after={"status": status, "rejection_reason": reason},
         )
     )
+    await map_cache.enqueue_refresh(session)
     await session.commit()
     await session.refresh(business)
     return {"data": _business_payload(BusinessHit(business=business), detail=True)}
@@ -927,6 +930,7 @@ async def moderate_review(
     review.status = status
     # Approval/rejection changes the public aggregate immediately.
     await _recalculate_business_rating(session, review.business_id)
+    await map_cache.enqueue_refresh(session)
     await session.commit()
     return {"data": {"id": str(review.id), "status": review.status}}
 
@@ -1208,6 +1212,7 @@ async def delete_business(
     from datetime import datetime, timezone
 
     business.deleted_at = datetime.now(timezone.utc)
+    await map_cache.enqueue_refresh(session)
     await session.commit()
     return {"data": {"id": str(business.id), "deleted": True}}
 
@@ -1404,6 +1409,7 @@ async def upsert_license(
     license_row.image_url = payload.get("image_url") or license_row.image_url
     license_row.is_verified_by_admin = False
     business.is_license_verified = False
+    await map_cache.enqueue_refresh(session)
     await session.commit()
     return {"data": {"id": str(license_row.id), "verified": False}}
 
@@ -1578,6 +1584,7 @@ async def set_business_tags(
     standard_names = _standard_tag_names(subcategories)
     names = _with_hidden_standard_tags(names, subcategories)
     await _assign_tags(session, bid, names, standard_names=standard_names)
+    await map_cache.enqueue_refresh(session)
     await session.commit()
     return {"data": {"tags": names}}
 

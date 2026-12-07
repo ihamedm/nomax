@@ -407,6 +407,8 @@ async def create_admin_business(
         after={"name": business.name, "owner_id": str(owner.id)},
         ip=request.client.host if request.client else None,
     )
+    # An admin can create an already-approved business; refresh the public map.
+    await map_cache.enqueue_refresh(session)
     await session.commit()
     await session.refresh(business)
     return {"data": await _admin_business_detail_payload(session, business, owner)}
@@ -509,6 +511,8 @@ async def update_business_owner(
         full_name = _clean_text(payload.get("full_name"))
         owner.full_name = full_name[:120] if full_name else None
 
+    # The map snapshot keeps the owner name in its search haystack.
+    await map_cache.enqueue_refresh(session)
     await _write_audit(
         session,
         actor_id=actor.id,
@@ -888,6 +892,7 @@ async def verify_license(
     license_row.is_verified_by_admin = True
     business.is_license_verified = True
     await _write_audit(session, actor.id, "business.license.verify", "business", str(bid), after={"verified": True})
+    await map_cache.enqueue_refresh(session)
     await session.commit()
     return {"data": {"id": str(bid), "is_verified": business.is_verified, "is_license_verified": True}}
 
@@ -911,6 +916,7 @@ async def toggle_24h(
         raise AppError("not_found", "business_not_found", 404)
     business.is_24h = not business.is_24h
     await _write_audit(session, actor.id, "business.toggle_24h", "business", str(bid), after={"is_24h": business.is_24h})
+    await map_cache.enqueue_refresh(session)
     await session.commit()
     return {"data": {"id": str(bid), "is_24h": business.is_24h}}
 
@@ -1116,6 +1122,7 @@ async def delete_admin_review(
     review.deleted_at = datetime.now(timezone.utc)
     # A deleted approved review must drop out of the public aggregate.
     await _recalculate_business_rating(session, review.business_id)
+    await map_cache.enqueue_refresh(session)
     await _write_audit(
         session,
         actor_id=actor.id,
