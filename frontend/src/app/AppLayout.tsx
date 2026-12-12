@@ -40,12 +40,11 @@ const HomeIcon = () => (
     <path d="M5 9.5V21h14V9.5" />
   </Icon>
 );
-const GridIcon = () => (
+const NewsIcon = () => (
   <Icon>
-    <rect x="3" y="3" width="7" height="7" rx="1.5" />
-    <rect x="14" y="3" width="7" height="7" rx="1.5" />
-    <rect x="3" y="14" width="7" height="7" rx="1.5" />
-    <rect x="14" y="14" width="7" height="7" rx="1.5" />
+    <path d="M4 5h13v14H5a1 1 0 0 1-1-1z" />
+    <path d="M17 8h2a1 1 0 0 1 1 1v8a2 2 0 0 1-2 2h-1" />
+    <path d="M7 9h6M7 12h6M7 15h4" />
   </Icon>
 );
 const QuoteIcon = () => (
@@ -87,8 +86,8 @@ const BookmarkIcon = () => (
 
 const BOTTOM_NAV = [
   { to: "/", label: "خانه", icon: HomeIcon, end: true },
-  { to: "/categories", label: "دسته‌ها", icon: GridIcon, end: false },
   { to: "/search", label: "جستجو", icon: SearchIcon, end: false },
+  { to: "/explore", label: "اخبار", icon: NewsIcon, end: false },
   { to: "/quote", label: "استعلام‌ها", icon: QuoteIcon, end: false },
   { to: "/me", label: "حساب", icon: UserIcon, end: false },
 ];
@@ -105,6 +104,7 @@ const DESKTOP_NAV = BOTTOM_NAV.filter((item) => item.to !== "/me");
 
 const DRAWER_LINKS = [
   { to: "/", label: "خانه" },
+  { to: "/explore", label: "اخبار و اکسپلور" },
   { to: "/categories", label: "دسته‌بندی‌ها" },
   { to: "/search", label: "جستجو" },
   { to: "/quote/new", label: "درخواست قیمت" },

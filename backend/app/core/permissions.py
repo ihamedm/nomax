@@ -25,6 +25,8 @@ ADMIN_PERMISSION_CATALOG: list[str] = [
     "quote.create",
     "quote.manage",
     "ad.manage",
+    "post.read",
+    "post.manage",
     "storage.manage",
     "stats.read",
     "notification.manage",

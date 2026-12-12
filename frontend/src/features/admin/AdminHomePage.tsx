@@ -120,6 +120,7 @@ const SHORTCUTS: Shortcut[] = [
   { to: "/admin/categories", title: "دسته‌بندی‌ها", icon: "🗂", permission: "category.read" },
   { to: "/admin/tags", title: "برچسب‌ها", icon: "🏷", permission: "category.read" },
   { to: "/admin/ads", title: "بنرها", icon: "🖼", permission: "ad.manage" },
+  { to: "/admin/posts", title: "اکسپلور", icon: "📰", permission: "post.read" },
   { to: "/admin/analytics", title: "تحلیل بازار", icon: "📈", permission: "stats.read" },
   { to: "/admin/notifications", title: "اعلان‌ها", icon: "🔔", permission: "notification.manage" },
   { to: "/admin/settings", title: "تنظیمات", icon: "⚙️", permission: "admin.settings.manage" },

@@ -23,6 +23,7 @@ const NAV = [
   { to: "/admin/categories", label: "دسته‌بندی‌ها", icon: "☰", end: false, superadminOnly: false, permission: "category.read" },
   { to: "/admin/tags", label: "برچسب‌ها", icon: "#", end: false, superadminOnly: false, permission: "category.read" },
   { to: "/admin/ads", label: "بنرها و تبلیغات", icon: "▣", end: false, superadminOnly: false, permission: "ad.manage" },
+  { to: "/admin/posts", label: "اکسپلور و اخبار", icon: "▤", end: false, superadminOnly: false, permission: "post.read" },
   { to: "/admin/settings", label: "تنظیمات", icon: "⚙", end: false, superadminOnly: false, permission: "admin.settings.manage" },
   { to: "/admin/files", label: "مدیریت فایل‌ها", icon: "▤", end: false, superadminOnly: false, permission: "storage.manage" },
   { to: "/admin/data", label: "مدل‌های داده", icon: "⛁", end: false, superadminOnly: true, permission: null },

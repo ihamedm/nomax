@@ -22,6 +22,8 @@ from app.api.v1.quotes import router as quotes_router
 from app.api.v1.notifications import router as notifications_router
 from app.api.v1.owner_reviews import router as owner_reviews_router
 from app.api.v1.ads import router as ads_router
+from app.api.v1.air_quality import router as air_quality_router
+from app.api.v1.posts import admin_router as posts_admin_router, router as posts_router
 from app.api.v1.reviews import router as reviews_router
 from app.api.v1.utility import router as utility_router
 from app.api.v1.categories import router as categories_router
@@ -90,6 +92,7 @@ def create_app() -> FastAPI:
     application.include_router(auth_router, prefix="/api/v1")
     application.include_router(categories_router, prefix="/api/v1")
     application.include_router(geo_router, prefix="/api/v1")
+    application.include_router(air_quality_router, prefix="/api/v1")
     application.include_router(map_router, prefix="/api/v1")
     application.include_router(businesses_router, prefix="/api/v1")
     application.include_router(me_router, prefix="/api/v1")
@@ -100,6 +103,8 @@ def create_app() -> FastAPI:
     application.include_router(notifications_router, prefix="/api/v1")
     application.include_router(owner_reviews_router, prefix="/api/v1")
     application.include_router(ads_router, prefix="/api/v1")
+    application.include_router(posts_router, prefix="/api/v1")
+    application.include_router(posts_admin_router, prefix="/api/v1")
     application.include_router(reviews_router, prefix="/api/v1")
     application.include_router(utility_router, prefix="/api/v1")
     application.include_router(settings_router, prefix="/api/v1")

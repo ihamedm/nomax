@@ -1,0 +1,304 @@
+import { useMemo, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link, useParams } from "react-router-dom";
+
+import { Button, Spinner } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
+import { LoginRequiredSheet } from "@/features/auth/LoginRequiredSheet";
+import { api, errorMessage, type ApiError } from "@/lib/api";
+import { cn } from "@/lib/cn";
+import { fa } from "@/lib/format";
+import { formatJalaliDateTime, formatRelative } from "@/lib/jalali";
+import { useApi } from "@/lib/query";
+import { absoluteUrl, useSeo } from "@/lib/seo";
+import { useAuth } from "@/stores/auth";
+import type { PostItem } from "@/types";
+import { POST_TYPE_LABEL, postCoverImage } from "./post";
+
+function PostMedia({ post }: { post: PostItem }) {
+  if (post.type === "video" && post.media_url) {
+    return (
+      <video
+        controls
+        playsInline
+        preload="metadata"
+        poster={post.cover_url ?? undefined}
+        src={post.media_url}
+        className="aspect-video max-h-[70vh] w-full rounded-2xl bg-black object-contain"
+      />
+    );
+  }
+  const image = postCoverImage(post);
+  if (image) {
+    return (
+      <img
+        src={image}
+        alt={post.title}
+        className="max-h-[70vh] w-full rounded-2xl object-cover"
+      />
+    );
+  }
+  return (
+    <div className="flex aspect-[16/9] items-center justify-center rounded-2xl bg-gradient-to-br from-brand-700 via-slate-900 to-slate-800 text-4xl text-white/80">
+      <span aria-hidden>{post.type === "video" ? "▶" : "📰"}</span>
+    </div>
+  );
+}
+
+export function PostDetailPage() {
+  const { slug = "" } = useParams<{ slug: string }>();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const user = useAuth((state) => state.user);
+  const [loginOpen, setLoginOpen] = useState(false);
+
+  const { data: post, isLoading, error } = useApi<PostItem>(
+    ["post", slug],
+    `/posts/${slug}`,
+    { enabled: Boolean(slug) },
+  );
+  const { data: feed } = useApi<{ items: PostItem[] }>(
+    ["posts", "feed"],
+    "/posts?limit=60",
+  );
+
+  const related = useMemo(() => {
+    if (!post || post.tags.length === 0) return [];
+    return (feed?.items ?? [])
+      .filter(
+        (item) =>
+          item.id !== post.id && item.tags.some((tag) => post.tags.includes(tag)),
+      )
+      .slice(0, 4);
+  }, [feed, post]);
+
+  const like = useMutation({
+    mutationFn: () =>
+      api(`/posts/${slug}/like`, { method: post?.is_liked ? "DELETE" : "POST" }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["post", slug] });
+    },
+    onError: (err: ApiError) => toast(errorMessage(err)),
+  });
+
+  useSeo({
+    title: post ? `${post.title} | اکسپلور نومکس` : "اکسپلور نومکس",
+    description:
+      post?.body?.slice(0, 160) ||
+      "خبر، عکس و ویدئوی شهر بهبهان و پیشنهادهای ویژه کسب‌وکارهای محلی.",
+    path: `/explore/${slug}`,
+    image: post ? postCoverImage(post) : null,
+    jsonLd: post
+      ? [
+          post.type === "video" && post.media_url
+            ? {
+                "@context": "https://schema.org",
+                "@type": "VideoObject",
+                name: post.title,
+                description: post.body || post.title,
+                thumbnailUrl: post.cover_url ? [post.cover_url] : undefined,
+                uploadDate: post.published_at || post.created_at,
+                contentUrl: post.media_url,
+              }
+            : {
+                "@context": "https://schema.org",
+                "@type": "NewsArticle",
+                headline: post.title,
+                description: post.body || post.title,
+                image: postCoverImage(post) || undefined,
+                datePublished: post.published_at || post.created_at,
+                inLanguage: "fa-IR",
+              },
+        ]
+      : [],
+  });
+
+  function handleLike() {
+    if (!user) {
+      setLoginOpen(true);
+      return;
+    }
+    like.mutate();
+  }
+
+  async function share() {
+    if (!post) return;
+    const url = absoluteUrl(`/explore/${post.slug}`);
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: post.title, url });
+        return;
+      } catch {
+        // The user cancelled the native share sheet.
+      }
+    }
+    await navigator.clipboard.writeText(url);
+    toast("لینک پست کپی شد.");
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-[50dvh] items-center justify-center text-brand-600">
+        <Spinner />
+      </div>
+    );
+  }
+
+  if (error || !post) {
+    return (
+      <main className="mx-auto w-full max-w-3xl px-4 py-10 text-center">
+        <p className="text-4xl">📰</p>
+        <h1 className="mt-3 text-lg font-black text-slate-900">این پست پیدا نشد</h1>
+        <p className="mt-2 text-sm text-slate-500">
+          {error ? errorMessage(error) : "ممکن است حذف شده یا هنوز منتشر نشده باشد."}
+        </p>
+        <Link to="/explore" className="mt-5 inline-block">
+          <Button variant="outline">بازگشت به اکسپلور</Button>
+        </Link>
+      </main>
+    );
+  }
+
+  return (
+    <main className="mx-auto w-full max-w-3xl px-4 pb-10 pt-4">
+      <Link
+        to="/explore"
+        className="mb-3 inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-brand-700"
+      >
+        <span aria-hidden>→</span>
+        بازگشت به اکسپلور
+      </Link>
+
+      <article className="space-y-4">
+        <PostMedia post={post} />
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span
+            className={cn(
+              "rounded-full px-2.5 py-1 text-[10px] font-black",
+              post.type === "promo"
+                ? "bg-amber-100 text-amber-800"
+                : "bg-brand-50 text-brand-700",
+            )}
+          >
+            {POST_TYPE_LABEL[post.type]}
+          </span>
+          <span className="text-[10px] text-slate-400">
+            <time
+              dateTime={post.published_at ?? post.created_at}
+              title={formatJalaliDateTime(post.published_at ?? post.created_at)}
+            >
+              {formatRelative(post.published_at ?? post.created_at)}
+            </time>
+            {" · "}
+            {fa(post.view_count)} بازدید
+          </span>
+        </div>
+
+        <h1 className="text-xl font-black leading-8 text-slate-900">{post.title}</h1>
+
+        {post.tags.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {post.tags.map((tag) => (
+              <Link
+                key={tag}
+                to={`/explore?tag=${encodeURIComponent(tag)}`}
+                className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600 hover:bg-brand-50 hover:text-brand-700"
+              >
+                #{tag}
+              </Link>
+            ))}
+          </div>
+        )}
+
+        {post.body && (
+          <p className="whitespace-pre-wrap text-sm leading-7 text-slate-600">{post.body}</p>
+        )}
+
+        {post.type === "promo" && post.business && (
+          <Link
+            to={`/businesses/${post.business.slug}`}
+            className="flex items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50/70 p-3 transition-colors hover:border-brand-300"
+          >
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white">
+              {post.business.avatar_url || post.business.profile_image_url ? (
+                <img
+                  src={post.business.avatar_url || post.business.profile_image_url || ""}
+                  alt=""
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <span aria-hidden className="text-xl">
+                  {post.business.category?.icon ?? "🏪"}
+                </span>
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[9px] font-bold text-brand-700">صفحه کسب‌وکار در نومکس</p>
+              <p className="truncate text-sm font-black text-slate-900">
+                {post.business.name}
+              </p>
+              <p className="truncate text-[10px] text-slate-500">{post.business.address}</p>
+            </div>
+            <span className="shrink-0 text-[10px] font-bold text-brand-700">مشاهده ←</span>
+          </Link>
+        )}
+
+        <div className="flex items-center gap-2 border-t border-slate-100 pt-4">
+          <Button
+            variant={post.is_liked ? "danger" : "outline"}
+            onClick={handleLike}
+            loading={like.isPending}
+            className="flex-1"
+          >
+            <span aria-hidden>{post.is_liked ? "♥" : "♡"}</span>
+            {fa(post.like_count)} پسند
+          </Button>
+          <Button variant="outline" onClick={() => void share()}>
+            اشتراک‌گذاری
+          </Button>
+        </div>
+      </article>
+
+      {related.length > 0 && (
+        <section className="mt-8">
+          <h2 className="mb-3 text-sm font-black text-slate-900">پست‌های مشابه</h2>
+          <div className="grid grid-cols-2 gap-3">
+            {related.map((item) => (
+              <Link
+                key={item.id}
+                to={`/explore/${item.slug}`}
+                className="group overflow-hidden rounded-2xl bg-slate-900"
+              >
+                <div className="relative aspect-[4/3]">
+                  {postCoverImage(item) ? (
+                    <img
+                      src={postCoverImage(item) as string}
+                      alt=""
+                      loading="lazy"
+                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="absolute inset-0 bg-gradient-to-br from-brand-700 to-slate-800" />
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
+                  <p className="absolute inset-x-2 bottom-2 line-clamp-2 text-[11px] font-bold text-white">
+                    {item.title}
+                  </p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <LoginRequiredSheet
+        open={loginOpen}
+        title="برای پسندیدن وارد شوید"
+        description="با ورود به نومکس می‌توانید پست‌های اکسپلور را بپسندید و بعداً دوباره پیدایشان کنید."
+        next={`/explore/${slug}`}
+        onClose={() => setLoginOpen(false)}
+      />
+    </main>
+  );
+}

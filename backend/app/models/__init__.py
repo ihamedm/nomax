@@ -14,6 +14,8 @@ from app.models.sms import SmsLog
 from app.models.setting import AppSetting
 from app.models.bookmark import Bookmark
 from app.models.business_like import BusinessLike
+from app.models.post import Post, PostType
+from app.models.post_like import PostLike
 from app.models.analytics import QuoteDelivery, QuoteDispatchRun, SearchLog
 from app.models.user import User, UserRole
 
@@ -44,6 +46,9 @@ __all__ = [
     "AppSetting",
     "Bookmark",
     "BusinessLike",
+    "Post",
+    "PostType",
+    "PostLike",
     "SearchLog",
     "QuoteDelivery",
     "QuoteDispatchRun",

@@ -17,10 +17,11 @@ from app.core.config import settings
 from app.db.session import get_db
 from app.models.business import Business, BusinessStatus
 from app.models.category import Category
+from app.models.post import Post
 
 router = APIRouter(tags=["seo"])
 
-STATIC_PAGES = ["/", "/categories", "/pages/about", "/pages/contact"]
+STATIC_PAGES = ["/", "/categories", "/explore", "/pages/about", "/pages/contact"]
 
 
 def _site_url() -> str:
@@ -72,12 +73,24 @@ async def sitemap(session: AsyncSession = Depends(get_db)) -> Response:
         .scalars()
         .all()
     )
+    posts = (
+        await session.execute(
+            sa.select(Post.slug, Post.updated_at)
+            .where(
+                Post.is_published.is_(True),
+                Post.deleted_at.is_(None),
+                Post.published_at.is_not(None),
+            )
+            .order_by(Post.published_at.desc())
+        )
+    ).all()
 
     urls = [(path, None) for path in STATIC_PAGES]
     urls += [(f"/search?cat={quote(slug)}", None) for slug in categories]
     urls += [
         (f"/businesses/{quote(slug, safe='')}", updated_at) for slug, updated_at in businesses
     ]
+    urls += [(f"/explore/{quote(slug, safe='')}", updated_at) for slug, updated_at in posts]
 
     entries = []
     for path, updated_at in urls:

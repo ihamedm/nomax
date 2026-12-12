@@ -1,0 +1,493 @@
+"""Explorer posts: city news, photos, videos and business promotions.
+
+The public feed is small (a handful of posts per day), so it queries the
+database directly. Each published post owns a slug and a public URL.
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timezone
+
+import sqlalchemy as sa
+from botocore.exceptions import BotoCoreError, ClientError
+from fastapi import APIRouter, Depends, File, Query, UploadFile
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.deps import get_current_user, get_optional_user, require_permissions
+from app.core.errors import AppError
+from app.db.session import get_db
+from app.models.business import Business, BusinessStatus
+from app.models.post import Post, PostType
+from app.models.post_like import PostLike
+from app.models.user import User
+from app.services import storage
+from app.services.slug import unique_post_slug
+
+router = APIRouter(prefix="/posts", tags=["posts"])
+admin_router = APIRouter(prefix="/admin/posts", tags=["admin-posts"])
+
+POST_TYPES = {item.value for item in PostType}
+MAX_POST_UPLOAD_BYTES = 200 * 1024 * 1024
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _clean_text(value: object, *, limit: int) -> str | None:
+    text = str(value or "").strip()
+    if not text:
+        return None
+    if len(text) > limit:
+        raise AppError("validation_error", "text_too_long", 422)
+    return text
+
+
+def _clean_url(value: object) -> str | None:
+    url = str(value or "").strip()
+    if not url:
+        return None
+    if len(url) > 500:
+        raise AppError("validation_error", "url_too_long", 422)
+    return url
+
+
+def _clean_tags(value: object) -> list[str]:
+    """Normalize hashtags: `#کافه` → `کافه`, deduped and capped."""
+    if isinstance(value, str):
+        raw = value.replace("،", ",").split(",")
+    elif isinstance(value, list):
+        raw = value
+    else:
+        raw = []
+    tags: list[str] = []
+    for item in raw:
+        tag = str(item or "").strip().lstrip("#").strip()
+        tag = " ".join(tag.split()).lower()
+        if not tag:
+            continue
+        if len(tag) > 30:
+            raise AppError("validation_error", "tag_too_long", 422)
+        if tag not in tags:
+            tags.append(tag)
+    if len(tags) > 10:
+        raise AppError("validation_error", "too_many_tags", 422)
+    return tags
+
+
+def _type(value: object) -> PostType:
+    try:
+        return PostType(str(value))
+    except ValueError:
+        raise AppError("validation_error", "invalid_post_type", 422)
+
+
+def _business_ref(business: Business | None) -> dict | None:
+    if business is None:
+        return None
+    category = business.category
+    return {
+        "id": str(business.id),
+        "slug": business.slug,
+        "name": business.name,
+        "profile_image_url": business.profile_image_url,
+        "avatar_url": business.avatar_url,
+        "address": business.address,
+        "category": (
+            {"name": category.name, "icon": category.icon} if category is not None else None
+        ),
+    }
+
+
+def _payload(post: Post, *, include_body: bool = True) -> dict:
+    return {
+        "id": str(post.id),
+        "type": post.type.value,
+        "slug": post.slug,
+        "title": post.title,
+        "body": post.body if include_body else None,
+        "tags": post.tags or [],
+        "media_url": post.media_url,
+        "cover_url": post.cover_url,
+        "promo_label": post.promo_label,
+        "view_count": post.view_count,
+        "like_count": post.like_count,
+        "is_published": post.is_published,
+        "published_at": post.published_at,
+        "created_at": post.created_at,
+        "business": _business_ref(post.business),
+    }
+
+
+def _published_query() -> sa.Select:
+    return sa.select(Post).where(
+        Post.is_published.is_(True),
+        Post.deleted_at.is_(None),
+        Post.published_at.is_not(None),
+    )
+
+
+async def _published_post(session: AsyncSession, slug: str) -> Post:
+    post = (
+        await session.execute(_published_query().where(Post.slug == slug))
+    ).scalars().unique().first()
+    if post is None:
+        raise AppError("not_found", "post_not_found", 404)
+    return post
+
+
+async def _approved_business(session: AsyncSession, business_id: object) -> Business:
+    try:
+        bid = uuid.UUID(str(business_id))
+    except (ValueError, TypeError):
+        raise AppError("validation_error", "invalid_business_id", 422)
+    business = await session.get(Business, bid)
+    if (
+        business is None
+        or business.deleted_at is not None
+        or business.status != BusinessStatus.APPROVED
+    ):
+        raise AppError("not_found", "business_not_found", 404)
+    return business
+
+
+def _validate_state(post: Post) -> None:
+    if not post.title.strip():
+        raise AppError("validation_error", "title_required", 422)
+    if post.type in (PostType.IMAGE, PostType.VIDEO) and not post.media_url:
+        raise AppError("validation_error", "media_required", 422)
+    if post.type == PostType.PROMO and post.business_id is None:
+        raise AppError("validation_error", "business_required", 422)
+
+
+@router.get("")
+async def list_posts(
+    type: str | None = Query(None),
+    limit: int = Query(30, ge=1, le=60),
+    offset: int = Query(0, ge=0),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    conditions = [
+        Post.is_published.is_(True),
+        Post.deleted_at.is_(None),
+        Post.published_at.is_not(None),
+    ]
+    if type is not None:
+        conditions.append(Post.type == _type(type))
+
+    total = int(
+        (
+            await session.execute(
+                sa.select(sa.func.count(Post.id)).where(*conditions)
+            )
+        ).scalar()
+        or 0
+    )
+    posts = (
+        await session.execute(
+            sa.select(Post)
+            .where(*conditions)
+            .order_by(Post.published_at.desc(), Post.created_at.desc())
+            .offset(offset)
+            .limit(limit)
+        )
+    ).scalars().unique().all()
+    return {
+        "data": {"items": [_payload(post, include_body=False) for post in posts]},
+        "meta": {"total": total, "limit": limit, "offset": offset},
+    }
+
+
+@router.get("/{slug}")
+async def get_post(
+    slug: str,
+    user: User | None = Depends(get_optional_user),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    post = await _published_post(session, slug)
+    liked = False
+    if user is not None:
+        liked = (
+            await session.execute(
+                sa.select(PostLike.id).where(
+                    PostLike.post_id == post.id, PostLike.user_id == user.id
+                )
+            )
+        ).first() is not None
+
+    data = _payload(post)
+    data["is_liked"] = liked
+    # A view is not an edit: keep updated_at pinned.
+    await session.execute(
+        sa.update(Post)
+        .where(Post.id == post.id)
+        .values(view_count=Post.view_count + 1, updated_at=Post.updated_at)
+        .execution_options(synchronize_session=False)
+    )
+    await session.commit()
+    data["view_count"] += 1
+    return {"data": data}
+
+
+@router.post("/{slug}/like")
+async def like_post(
+    slug: str,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    post = await _published_post(session, slug)
+    existing = (
+        await session.execute(
+            sa.select(PostLike.id).where(
+                PostLike.post_id == post.id, PostLike.user_id == user.id
+            )
+        )
+    ).first()
+    if existing is None:
+        session.add(PostLike(post_id=post.id, user_id=user.id))
+        await session.execute(
+            sa.update(Post)
+            .where(Post.id == post.id)
+            .values(like_count=Post.like_count + 1, updated_at=Post.updated_at)
+            .execution_options(synchronize_session=False)
+        )
+        await session.commit()
+    count = int(
+        (
+            await session.execute(
+                sa.select(sa.func.count(PostLike.id)).where(PostLike.post_id == post.id)
+            )
+        ).scalar()
+        or 0
+    )
+    return {"data": {"liked": True, "like_count": count}}
+
+
+@router.delete("/{slug}/like")
+async def unlike_post(
+    slug: str,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    post = await _published_post(session, slug)
+    existing = (
+        await session.execute(
+            sa.select(PostLike).where(
+                PostLike.post_id == post.id, PostLike.user_id == user.id
+            )
+        )
+    ).scalars().first()
+    if existing is not None:
+        await session.delete(existing)
+        await session.execute(
+            sa.update(Post)
+            .where(Post.id == post.id)
+            .values(
+                like_count=sa.case(
+                    (Post.like_count > 0, Post.like_count - 1), else_=0
+                ),
+                updated_at=Post.updated_at,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        await session.commit()
+    count = int(
+        (
+            await session.execute(
+                sa.select(sa.func.count(PostLike.id)).where(PostLike.post_id == post.id)
+            )
+        ).scalar()
+        or 0
+    )
+    return {"data": {"liked": False, "like_count": count}}
+
+
+@admin_router.get("")
+async def list_admin_posts(
+    q: str | None = Query(None, max_length=120),
+    page: int = Query(1, ge=1),
+    per_page: int = Query(20, ge=1, le=100),
+    actor: User = Depends(require_permissions("post.read")),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    del actor
+    conditions = [Post.deleted_at.is_(None)]
+    if q:
+        term = f"%{q.strip()}%"
+        conditions.append(sa.or_(Post.title.ilike(term), Post.slug.ilike(term)))
+
+    total = int(
+        (
+            await session.execute(
+                sa.select(sa.func.count(Post.id)).where(*conditions)
+            )
+        ).scalar()
+        or 0
+    )
+    posts = (
+        await session.execute(
+            sa.select(Post)
+            .where(*conditions)
+            .order_by(Post.created_at.desc())
+            .offset((page - 1) * per_page)
+            .limit(per_page)
+        )
+    ).scalars().unique().all()
+    return {
+        "data": {"items": [_payload(post) for post in posts]},
+        "meta": {"page": page, "per_page": per_page, "total": total},
+    }
+
+
+@admin_router.post("/upload")
+async def upload_post_media(
+    file: UploadFile = File(...),
+    actor: User = Depends(require_permissions("post.manage")),
+) -> dict:
+    del actor
+    content_type = (file.content_type or "").lower()
+    if not (content_type.startswith("image/") or content_type.startswith("video/")):
+        raise AppError("validation_error", "image_or_video_required", 422)
+    data = await file.read()
+    if len(data) > MAX_POST_UPLOAD_BYTES:
+        raise AppError("validation_error", "file_too_large", 413)
+    try:
+        entry = await storage.upload_file(
+            "public", "posts/", file.filename or "media", data, content_type
+        )
+    except storage.StorageNotConfigured:
+        raise AppError("storage_not_configured", "storage_not_configured", 503)
+    except storage.StorageValidationError as exc:
+        raise AppError("validation_error", str(exc), 422)
+    except (BotoCoreError, ClientError) as exc:
+        raise AppError(
+            "storage_error", "storage_operation_failed", 502, {"detail": str(exc)}
+        )
+    return {
+        "data": {
+            "url": storage.public_url(entry["key"]),
+            "key": entry["key"],
+            "type": "video" if content_type.startswith("video/") else "image",
+        }
+    }
+
+
+@admin_router.post("")
+async def create_post(
+    payload: dict,
+    actor: User = Depends(require_permissions("post.manage")),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    del actor
+    post_type = _type(payload.get("type") or PostType.NEWS.value)
+    business = None
+    if post_type == PostType.PROMO:
+        business = await _approved_business(session, payload.get("business_id"))
+    title = _clean_text(payload.get("title"), limit=200)
+    if not title and business is not None:
+        # Promo posts may borrow the business name until an editor overrides it.
+        title = business.name
+    if not title:
+        raise AppError("validation_error", "title_required", 422)
+    body = _clean_text(payload.get("body"), limit=50_000)
+    tags = _clean_tags(payload.get("tags"))
+    media_url = _clean_url(payload.get("media_url"))
+    cover_url = _clean_url(payload.get("cover_url"))
+    promo_label = (
+        _clean_text(payload.get("promo_label"), limit=60)
+        if post_type == PostType.PROMO
+        else None
+    )
+    is_published = bool(payload.get("is_published"))
+
+    post = Post(
+        type=post_type,
+        title=title,
+        slug=await unique_post_slug(session, title),
+        body=body,
+        tags=tags,
+        media_url=media_url,
+        cover_url=cover_url,
+        promo_label=promo_label,
+        business_id=business.id if business is not None else None,
+        is_published=is_published,
+        published_at=_now() if is_published else None,
+    )
+    _validate_state(post)
+    session.add(post)
+    await session.commit()
+    await session.refresh(post)
+    return {"data": _payload(post)}
+
+
+@admin_router.patch("/{post_id}")
+async def update_post(
+    post_id: str,
+    payload: dict,
+    actor: User = Depends(require_permissions("post.manage")),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    del actor
+    try:
+        bid = uuid.UUID(post_id)
+    except ValueError:
+        raise AppError("validation_error", "invalid_id", 422)
+    post = await session.get(Post, bid)
+    if post is None or post.deleted_at is not None:
+        raise AppError("not_found", "post_not_found", 404)
+
+    title_value = None
+    if "title" in payload:
+        title_value = _clean_text(payload.get("title"), limit=200)
+    if "type" in payload:
+        post.type = _type(payload.get("type"))
+    if "body" in payload:
+        post.body = _clean_text(payload.get("body"), limit=50_000)
+    if "tags" in payload:
+        post.tags = _clean_tags(payload.get("tags"))
+    if "media_url" in payload:
+        post.media_url = _clean_url(payload.get("media_url"))
+    if "cover_url" in payload:
+        post.cover_url = _clean_url(payload.get("cover_url"))
+    if post.type == PostType.PROMO:
+        if "business_id" in payload:
+            post.business_id = (await _approved_business(session, payload.get("business_id"))).id
+        if "promo_label" in payload:
+            post.promo_label = _clean_text(payload.get("promo_label"), limit=60)
+    else:
+        post.business_id = None
+        post.promo_label = None
+    if title_value is not None:
+        post.title = title_value
+    if not post.title.strip() and post.business_id is not None:
+        business = await session.get(Business, post.business_id)
+        if business is not None:
+            post.title = business.name
+    if "is_published" in payload:
+        post.is_published = bool(payload.get("is_published"))
+        if post.is_published and post.published_at is None:
+            post.published_at = _now()
+
+    _validate_state(post)
+    await session.commit()
+    await session.refresh(post)
+    return {"data": _payload(post)}
+
+
+@admin_router.delete("/{post_id}")
+async def delete_post(
+    post_id: str,
+    actor: User = Depends(require_permissions("post.manage")),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    del actor
+    try:
+        bid = uuid.UUID(post_id)
+    except ValueError:
+        raise AppError("validation_error", "invalid_id", 422)
+    post = await session.get(Post, bid)
+    if post is None or post.deleted_at is not None:
+        raise AppError("not_found", "post_not_found", 404)
+    post.deleted_at = _now()
+    await session.commit()
+    return {"data": {"id": str(post.id), "deleted": True}}

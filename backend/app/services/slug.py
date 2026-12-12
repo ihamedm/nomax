@@ -11,6 +11,7 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.business import Business
+from app.models.post import Post
 
 _LETTERS = str.maketrans(
     {
@@ -53,6 +54,18 @@ async def unique_business_slug(session: AsyncSession, name: str) -> str:
     slug, suffix = base, 2
     while (
         await session.execute(sa.select(Business.id).where(Business.slug == slug))
+    ).first() is not None:
+        slug = f"{base}-{suffix}"
+        suffix += 1
+    return slug
+
+
+async def unique_post_slug(session: AsyncSession, title: str) -> str:
+    """Slug from the post title; `-2`, `-3`… when the base is taken."""
+    base = slugify(title)[:80].strip("-") or "post"
+    slug, suffix = base, 2
+    while (
+        await session.execute(sa.select(Post.id).where(Post.slug == slug))
     ).first() is not None:
         slug = f"{base}-{suffix}"
         suffix += 1

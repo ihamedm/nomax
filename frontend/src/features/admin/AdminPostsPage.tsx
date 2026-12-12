@@ -1,0 +1,465 @@
+import { useState, type FormEvent } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
+import { AdminModal } from "@/features/admin/AdminModal";
+import { DataTable, type DataColumn } from "@/features/admin/data-table";
+import { POST_TYPE_LABEL, postCoverImage } from "@/features/explore/post";
+import { api, errorMessage, type ApiError } from "@/lib/api";
+import { fa } from "@/lib/format";
+import { formatRelative } from "@/lib/jalali";
+import { useApi } from "@/lib/query";
+import type { PostItem, PostType } from "@/types";
+
+interface BusinessOption {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+interface PostForm {
+  type: PostType;
+  title: string;
+  body: string;
+  tags: string;
+  media_url: string;
+  cover_url: string;
+  promo_label: string;
+  business_id: string;
+  is_published: boolean;
+}
+
+const EMPTY: PostForm = {
+  type: "news",
+  title: "",
+  body: "",
+  tags: "",
+  media_url: "",
+  cover_url: "",
+  promo_label: "",
+  business_id: "",
+  is_published: true,
+};
+
+export default function AdminPostsPage() {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const { data, isLoading, error } = useApi<{ items: PostItem[] }>(
+    ["admin", "posts"],
+    "/admin/posts?per_page=100",
+  );
+  const [mode, setMode] = useState<"create" | "edit" | null>(null);
+  const [editing, setEditing] = useState<PostItem | null>(null);
+  const [form, setForm] = useState<PostForm>(EMPTY);
+  const businesses = useApi<{ items: BusinessOption[] }>(
+    ["admin", "businesses", "approved"],
+    "/admin/businesses?status=approved&per_page=100",
+    { enabled: mode !== null },
+  );
+
+  function invalidate() {
+    void queryClient.invalidateQueries({ queryKey: ["admin", "posts"] });
+    void queryClient.invalidateQueries({ queryKey: ["posts", "feed"] });
+    void queryClient.invalidateQueries({ queryKey: ["post"] });
+  }
+
+  const upload = useMutation({
+    mutationFn: ({ file, field }: { file: File; field: "media_url" | "cover_url" }) => {
+      const body = new FormData();
+      body.append("file", file);
+      return api<{ url: string; type: "image" | "video" }>("/admin/posts/upload", {
+        method: "POST",
+        body,
+      }).then((result) => ({ ...result, field }));
+    },
+    onSuccess: (result) => {
+      setForm((current) => ({
+        ...current,
+        [result.field]: result.url,
+        type:
+          result.field === "media_url" && result.type === "video" ? "video" : current.type,
+      }));
+      toast("فایل بارگذاری شد.");
+    },
+    onError: (err: ApiError) => toast(errorMessage(err)),
+  });
+
+  const save = useMutation({
+    mutationFn: () => {
+      const payload = {
+        type: form.type,
+        title: form.title,
+        body: form.body,
+        tags: form.tags,
+        media_url: form.media_url || null,
+        cover_url: form.cover_url || null,
+        promo_label: form.type === "promo" ? form.promo_label : null,
+        business_id: form.type === "promo" ? form.business_id : null,
+        is_published: form.is_published,
+      };
+      return mode === "create"
+        ? api("/admin/posts", { method: "POST", body: JSON.stringify(payload) })
+        : api(`/admin/posts/${editing?.id}`, {
+            method: "PATCH",
+            body: JSON.stringify(payload),
+          });
+    },
+    onSuccess: () => {
+      toast(mode === "create" ? "پست ساخته شد." : "پست ذخیره شد.");
+      setMode(null);
+      setEditing(null);
+      invalidate();
+    },
+    onError: (err: ApiError) => toast(errorMessage(err)),
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) => api(`/admin/posts/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      toast("پست حذف شد.");
+      invalidate();
+    },
+    onError: (err: ApiError) => toast(errorMessage(err)),
+  });
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    save.mutate();
+  }
+
+  function pickFile(field: "media_url" | "cover_url") {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = field === "cover_url" ? "image/*" : "image/*,video/*";
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (file) upload.mutate({ file, field });
+    };
+    input.click();
+  }
+
+  const columns: DataColumn<PostItem>[] = [
+    {
+      key: "title",
+      header: "پست",
+      cell: (row) => (
+        <div className="flex items-center gap-2">
+          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+            {postCoverImage(row) && (
+              <img
+                src={postCoverImage(row) as string}
+                alt=""
+                className="h-full w-full object-cover"
+              />
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="truncate font-bold text-slate-900">{row.title}</p>
+            <Link
+              to={`/explore/${row.slug}`}
+              target="_blank"
+              className="mt-0.5 block truncate text-[11px] text-brand-600 hover:underline"
+            >
+              /explore/{row.slug}
+            </Link>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "type",
+      header: "نوع",
+      cell: (row) => (
+        <span className="text-xs text-slate-600">{POST_TYPE_LABEL[row.type]}</span>
+      ),
+    },
+    {
+      key: "status",
+      header: "وضعیت",
+      cell: (row) => (
+        <span
+          className={
+            row.is_published
+              ? "rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-700"
+              : "rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500"
+          }
+        >
+          {row.is_published ? "منتشر شده" : "پیش‌نویس"}
+        </span>
+      ),
+    },
+    {
+      key: "stats",
+      header: "بازدید / پسند",
+      cell: (row) => (
+        <span className="text-xs text-slate-600">
+          {fa(row.view_count)} / {fa(row.like_count)}
+        </span>
+      ),
+    },
+    {
+      key: "date",
+      header: "تاریخ",
+      cell: (row) => (
+        <span className="text-xs text-slate-500">
+          {formatRelative(row.published_at ?? row.created_at)}
+        </span>
+      ),
+    },
+    {
+      key: "actions",
+      header: "عملیات",
+      className: "text-left",
+      cell: (row) => (
+        <div className="flex justify-end gap-1">
+          <Button
+            size="sm"
+            onClick={() => {
+              setEditing(row);
+              setForm({
+                type: row.type,
+                title: row.title,
+                body: row.body ?? "",
+                tags: row.tags.join("، "),
+                media_url: row.media_url ?? "",
+                cover_url: row.cover_url ?? "",
+                promo_label: row.promo_label ?? "",
+                business_id: row.business?.id ?? "",
+                is_published: row.is_published,
+              });
+              setMode("edit");
+            }}
+          >
+            ویرایش
+          </Button>
+          <Button
+            size="sm"
+            variant="danger"
+            onClick={() => {
+              if (!window.confirm(`پست «${row.title}» حذف شود؟`)) return;
+              remove.mutate(row.id);
+            }}
+          >
+            حذف
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
+  const mediaRequired = form.type === "image" || form.type === "video";
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-black text-slate-900">اکسپلور و اخبار</h1>
+          <p className="mt-1 text-xs text-slate-500">
+            خبر، عکس، ویدئو و پیشنهاد ویژه کسب‌وکارها برای صفحه اکسپلور
+          </p>
+        </div>
+        <Button
+          onClick={() => {
+            setForm(EMPTY);
+            setEditing(null);
+            setMode("create");
+          }}
+        >
+          افزودن پست
+        </Button>
+      </div>
+
+      <DataTable
+        columns={columns}
+        rows={data?.items ?? []}
+        rowKey={(row) => row.id}
+        loading={isLoading}
+        error={error ? errorMessage(error) : null}
+        empty="پستی ثبت نشده است."
+        minWidthClassName="min-w-[860px]"
+      />
+
+      {mode && (
+        <AdminModal
+          title={mode === "create" ? "افزودن پست" : "ویرایش پست"}
+          onClose={() => setMode(null)}
+        >
+          <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1 text-xs text-slate-500">
+              نوع پست
+              <select
+                value={form.type}
+                onChange={(event) =>
+                  setForm({ ...form, type: event.target.value as PostType })
+                }
+                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800"
+              >
+                {(["news", "image", "video", "promo"] as PostType[]).map((type) => (
+                  <option key={type} value={type}>
+                    {POST_TYPE_LABEL[type]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 self-end text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={form.is_published}
+                onChange={(event) =>
+                  setForm({ ...form, is_published: event.target.checked })
+                }
+              />
+              منتشر شود
+            </label>
+
+            <label className="space-y-1 text-xs text-slate-500 sm:col-span-2">
+              عنوان
+              <Input
+                required={form.type !== "promo"}
+                value={form.title}
+                onChange={(event) => setForm({ ...form, title: event.target.value })}
+                placeholder={form.type === "promo" ? "خالی بماند، نام کسب‌وکار می‌آید" : ""}
+              />
+            </label>
+
+            <label className="space-y-1 text-xs text-slate-500 sm:col-span-2">
+              متن
+              <textarea
+                value={form.body}
+                onChange={(event) => setForm({ ...form, body: event.target.value })}
+                rows={5}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800"
+              />
+            </label>
+
+            <label className="space-y-1 text-xs text-slate-500 sm:col-span-2">
+              هشتگ‌ها
+              <Input
+                value={form.tags}
+                onChange={(event) => setForm({ ...form, tags: event.target.value })}
+                placeholder="مثلاً: بازار، نوروز، گردشگری"
+              />
+              <span className="block text-[10px] text-slate-400">
+                با ویرگول جدا کنید؛ برای پیشنهاد پست‌های مشابه استفاده می‌شود.
+              </span>
+            </label>
+
+            {form.type === "promo" && (
+              <>
+                <label className="space-y-1 text-xs text-slate-500 sm:col-span-2">
+                  برچسب پیشنهاد
+                  <Input
+                    value={form.promo_label}
+                    onChange={(event) =>
+                      setForm({ ...form, promo_label: event.target.value })
+                    }
+                    placeholder="مثلاً: ۳۰ درصد تخفیف (خالی = تبلیغ)"
+                  />
+                  <span className="block text-[10px] text-slate-400">
+                    متن کوتاهی که روی کارت پست نمایش داده می‌شود.
+                  </span>
+                </label>
+
+                <label className="space-y-1 text-xs text-slate-500 sm:col-span-2">
+                  کسب‌وکار
+                  <select
+                    required
+                    value={form.business_id}
+                    onChange={(event) =>
+                      setForm({ ...form, business_id: event.target.value })
+                    }
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800"
+                  >
+                    <option value="">انتخاب کسب‌وکار…</option>
+                    {(businesses.data?.items ?? []).map((business) => (
+                      <option key={business.id} value={business.id}>
+                        {business.name}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="block text-[10px] text-slate-400">
+                    اگر عکس یا عنوان پست خالی باشد، اطلاعات کسب‌وکار نمایش داده می‌شود.
+                  </span>
+                </label>
+              </>
+            )}
+
+            <div className="space-y-1 text-xs text-slate-500">
+              {form.type === "video" ? "ویدئو" : "تصویر"}
+              <div className="flex gap-1.5">
+                <Input
+                  dir="ltr"
+                  required={mediaRequired}
+                  value={form.media_url}
+                  onChange={(event) => setForm({ ...form, media_url: event.target.value })}
+                  placeholder="https://…"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  loading={upload.isPending}
+                  onClick={() => pickFile("media_url")}
+                >
+                  بارگذاری
+                </Button>
+              </div>
+            </div>
+
+            <div className="space-y-1 text-xs text-slate-500">
+              تصویر کاور (اختیاری)
+              <div className="flex gap-1.5">
+                <Input
+                  dir="ltr"
+                  value={form.cover_url}
+                  onChange={(event) => setForm({ ...form, cover_url: event.target.value })}
+                  placeholder="https://…"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  loading={upload.isPending}
+                  onClick={() => pickFile("cover_url")}
+                >
+                  بارگذاری
+                </Button>
+              </div>
+            </div>
+
+            {(form.media_url || form.cover_url) && (
+              <div className="sm:col-span-2">
+                {form.type === "video" && form.media_url ? (
+                  <video
+                    src={form.media_url}
+                    poster={form.cover_url || undefined}
+                    controls
+                    className="max-h-56 w-full rounded-xl bg-black"
+                  />
+                ) : (
+                  <img
+                    src={form.cover_url || form.media_url}
+                    alt=""
+                    className="max-h-56 w-full rounded-xl object-cover"
+                  />
+                )}
+              </div>
+            )}
+
+            <div className="flex gap-2 sm:col-span-2">
+              <Button type="submit" loading={save.isPending}>
+                ذخیره
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => setMode(null)}>
+                انصراف
+              </Button>
+            </div>
+          </form>
+        </AdminModal>
+      )}
+    </div>
+  );
+}

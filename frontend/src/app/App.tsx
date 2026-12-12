@@ -32,6 +32,9 @@ import AdminCategoriesPage from "@/features/admin/AdminCategoriesPage";
 import AdminSubcategoriesPage from "@/features/admin/AdminSubcategoriesPage";
 import AdminTagsPage from "@/features/admin/AdminTagsPage";
 import AdminAdsPage from "@/features/admin/AdminAdsPage";
+import AdminPostsPage from "@/features/admin/AdminPostsPage";
+import { ExplorePage } from "@/features/explore/ExplorePage";
+import { PostDetailPage } from "@/features/explore/PostDetailPage";
 import AdminSettingsPage from "@/features/admin/AdminSettingsPage";
 import AdminDataPage from "@/features/admin/AdminDataPage";
 import AdminBackupsPage from "@/features/admin/AdminBackupsPage";
@@ -149,6 +152,8 @@ export function App() {
             }
           />
           <Route path="/businesses/:slug" element={<BusinessDetailPage />} />
+          <Route path="/explore" element={<ExplorePage />} />
+          <Route path="/explore/:slug" element={<PostDetailPage />} />
           <Route path="/me" element={<MeLayout />}>
             <Route index element={<MeHomePage />} />
             <Route path="businesses" element={<MeBusinessesPage />} />
@@ -190,6 +195,7 @@ export function App() {
           />
           <Route path="tags" element={<AdminTagsPage />} />
           <Route path="ads" element={<AdminAdsPage />} />
+          <Route path="posts" element={<AdminPostsPage />} />
           <Route path="settings" element={<AdminSettingsPage />} />
           <Route path="data" element={<AdminDataPage />} />
           <Route path="backups" element={<AdminBackupsPage />} />

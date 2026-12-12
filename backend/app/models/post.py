@@ -1,0 +1,88 @@
+import uuid
+from datetime import datetime
+from enum import Enum
+
+import sqlalchemy as sa
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    Uuid,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base
+from app.models.business import Business
+
+
+class PostType(str, Enum):
+    NEWS = "news"
+    IMAGE = "image"
+    VIDEO = "video"
+    PROMO = "promo"
+
+
+class Post(Base):
+    """An explorer item: city news, a photo/video, or a business promotion.
+
+    Promo posts link to a business, but their own title and media win when set;
+    the business fields are only a fallback for clients.
+    """
+
+    __tablename__ = "posts"
+    __table_args__ = (
+        CheckConstraint("view_count >= 0", name="ck_posts_view_count"),
+        CheckConstraint("like_count >= 0", name="ck_posts_like_count"),
+        sa.Index("idx_posts_published", "is_published", "published_at"),
+        sa.Index("idx_posts_type", "type"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4, nullable=False)
+    type: Mapped[PostType] = mapped_column(
+        sa.Enum(
+            PostType,
+            native_enum=False,
+            length=20,
+            values_callable=lambda enum_cls: [member.value for member in enum_cls],
+        ),
+        nullable=False,
+    )
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    slug: Mapped[str] = mapped_column(String(220), nullable=False, unique=True, index=True)
+    body: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Lowercase hashtags without the leading `#`; used for "similar posts".
+    tags: Mapped[list] = mapped_column(
+        JSON, nullable=False, default=list, server_default=sa.text("'[]'")
+    )
+    media_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Optional video poster; clients fall back to a branded tile.
+    cover_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Short offer text on promo tiles ("۳۰ درصد تخفیف"); empty → generic "تبلیغ".
+    promo_label: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    business_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("businesses.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    is_published: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=sa.false()
+    )
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    view_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=sa.text("0")
+    )
+    like_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=sa.text("0")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=sa.func.now(), onupdate=sa.func.now(), nullable=False
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    business: Mapped[Business | None] = relationship(lazy="joined")

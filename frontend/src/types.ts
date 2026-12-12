@@ -166,6 +166,37 @@ export interface Coordinates {
   lng: number;
 }
 
+export type PostType = "news" | "image" | "video" | "promo";
+
+export interface PostBusinessRef {
+  id: string;
+  slug: string;
+  name: string;
+  profile_image_url: string | null;
+  avatar_url: string | null;
+  address: string;
+  category: { name: string; icon: string } | null;
+}
+
+export interface PostItem {
+  id: string;
+  type: PostType;
+  slug: string;
+  title: string;
+  body: string | null;
+  tags: string[];
+  media_url: string | null;
+  cover_url: string | null;
+  promo_label: string | null;
+  view_count: number;
+  like_count: number;
+  is_published: boolean;
+  published_at: string | null;
+  created_at: string;
+  business: PostBusinessRef | null;
+  is_liked?: boolean;
+}
+
 export type CategorySuggestionQuality = "high" | "medium" | "low";
 
 export interface CategorySuggestion {
