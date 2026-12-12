@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 
@@ -54,10 +54,19 @@ export default function AdminPostsPage() {
   const [mode, setMode] = useState<"create" | "edit" | null>(null);
   const [editing, setEditing] = useState<PostItem | null>(null);
   const [form, setForm] = useState<PostForm>(EMPTY);
-  const businesses = useApi<{ items: BusinessOption[] }>(
-    ["admin", "businesses", "approved"],
-    "/admin/businesses?status=approved&per_page=100",
-    { enabled: mode !== null },
+  const [bizQuery, setBizQuery] = useState("");
+  const [bizOpen, setBizOpen] = useState(false);
+  const [bizDebounced, setBizDebounced] = useState("");
+
+  useEffect(() => {
+    const t = setTimeout(() => setBizDebounced(bizQuery.trim()), 250);
+    return () => clearTimeout(t);
+  }, [bizQuery]);
+
+  const bizSearch = useApi<{ items: BusinessOption[] }>(
+    ["admin", "businesses", "pick", bizDebounced],
+    `/admin/businesses?status=approved&per_page=20${bizDebounced ? `&q=${encodeURIComponent(bizDebounced)}` : ""}`,
+    { enabled: mode !== null && form.type === "promo" },
   );
 
   function invalidate() {
@@ -127,6 +136,10 @@ export default function AdminPostsPage() {
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (form.type === "promo" && !form.business_id) {
+      toast("یک کسب‌وکار را از فهرست انتخاب کنید.");
+      return;
+    }
     save.mutate();
   }
 
@@ -230,6 +243,9 @@ export default function AdminPostsPage() {
                 business_id: row.business?.id ?? "",
                 is_published: row.is_published,
               });
+              setBizQuery(row.business?.name ?? "");
+              setBizDebounced(row.business?.name ?? "");
+              setBizOpen(false);
               setMode("edit");
             }}
           >
@@ -251,6 +267,7 @@ export default function AdminPostsPage() {
   ];
 
   const mediaRequired = form.type === "image" || form.type === "video";
+  const bizItems = bizSearch.data?.items ?? [];
 
   return (
     <div className="space-y-3">
@@ -265,6 +282,9 @@ export default function AdminPostsPage() {
           onClick={() => {
             setForm(EMPTY);
             setEditing(null);
+            setBizQuery("");
+            setBizDebounced("");
+            setBizOpen(false);
             setMode("create");
           }}
         >
@@ -365,21 +385,58 @@ export default function AdminPostsPage() {
 
                 <label className="space-y-1 text-xs text-slate-500 sm:col-span-2">
                   کسب‌وکار
-                  <select
-                    required
-                    value={form.business_id}
-                    onChange={(event) =>
-                      setForm({ ...form, business_id: event.target.value })
-                    }
-                    className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800"
+                  <div
+                    onBlur={(event) => {
+                      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setBizOpen(false);
+                    }}
                   >
-                    <option value="">انتخاب کسب‌وکار…</option>
-                    {(businesses.data?.items ?? []).map((business) => (
-                      <option key={business.id} value={business.id}>
-                        {business.name}
-                      </option>
-                    ))}
-                  </select>
+                    <Input
+                      value={bizQuery}
+                      onFocus={() => setBizOpen(true)}
+                      onChange={(event) => {
+                        setBizQuery(event.target.value);
+                        setForm({ ...form, business_id: "" });
+                        setBizOpen(true);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape" && bizOpen) {
+                          event.stopPropagation();
+                          setBizOpen(false);
+                        }
+                      }}
+                      placeholder="جست‌وجوی نام کسب‌وکار…"
+                      autoComplete="off"
+                    />
+                    {bizOpen && (
+                      <div className="mt-1 max-h-52 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+                        {bizItems.map((business) => (
+                          <button
+                            key={business.id}
+                            type="button"
+                            onMouseDown={(event) => {
+                              event.preventDefault();
+                              setForm((current) => ({ ...current, business_id: business.id }));
+                              setBizQuery(business.name);
+                              setBizOpen(false);
+                            }}
+                            className={`block w-full px-3 py-2 text-right text-sm hover:bg-slate-50 ${
+                              form.business_id === business.id
+                                ? "bg-brand-50 font-semibold text-brand-700"
+                                : "text-slate-700"
+                            }`}
+                          >
+                            {business.name}
+                          </button>
+                        ))}
+                        {bizSearch.isLoading && (
+                          <div className="px-3 py-2 text-sm text-slate-400">در حال جست‌وجو…</div>
+                        )}
+                        {!bizSearch.isLoading && bizItems.length === 0 && (
+                          <div className="px-3 py-2 text-sm text-slate-400">موردی پیدا نشد.</div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                   <span className="block text-[10px] text-slate-400">
                     اگر عکس یا عنوان پست خالی باشد، اطلاعات کسب‌وکار نمایش داده می‌شود.
                   </span>
