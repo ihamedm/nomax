@@ -7,12 +7,18 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { AdminModal } from "@/features/admin/AdminModal";
 import { DataTable, type DataColumn } from "@/features/admin/data-table";
-import { POST_TYPE_LABEL, postCoverImage } from "@/features/explore/post";
+import {
+  POST_CARD_SIZES,
+  POST_CARD_SIZE_HINT,
+  POST_CARD_SIZE_LABEL,
+  POST_TYPE_LABEL,
+  postCoverImage,
+} from "@/features/explore/post";
 import { api, errorMessage, type ApiError } from "@/lib/api";
 import { fa } from "@/lib/format";
 import { formatRelative } from "@/lib/jalali";
 import { useApi } from "@/lib/query";
-import type { PostItem, PostType } from "@/types";
+import type { PostCardSize, PostItem, PostType } from "@/types";
 
 interface BusinessOption {
   id: string;
@@ -22,6 +28,7 @@ interface BusinessOption {
 
 interface PostForm {
   type: PostType;
+  card_size: PostCardSize;
   title: string;
   body: string;
   tags: string;
@@ -34,6 +41,7 @@ interface PostForm {
 
 const EMPTY: PostForm = {
   type: "news",
+  card_size: "1x1",
   title: "",
   body: "",
   tags: "",
@@ -100,6 +108,7 @@ export default function AdminPostsPage() {
     mutationFn: () => {
       const payload = {
         type: form.type,
+        card_size: form.card_size,
         title: form.title,
         body: form.body,
         tags: form.tags,
@@ -129,6 +138,19 @@ export default function AdminPostsPage() {
     mutationFn: (id: string) => api(`/admin/posts/${id}`, { method: "DELETE" }),
     onSuccess: () => {
       toast("پست حذف شد.");
+      invalidate();
+    },
+    onError: (err: ApiError) => toast(errorMessage(err)),
+  });
+
+  const pin = useMutation({
+    mutationFn: ({ id, pinned }: { id: string; pinned: boolean }) =>
+      api(`/admin/posts/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ pinned }),
+      }),
+    onSuccess: (_data, variables) => {
+      toast(variables.pinned ? "پست در ابتدای اکسپلور سنجاق شد." : "سنجاق برداشته شد.");
       invalidate();
     },
     onError: (err: ApiError) => toast(errorMessage(err)),
@@ -170,7 +192,10 @@ export default function AdminPostsPage() {
             )}
           </div>
           <div className="min-w-0">
-            <p className="truncate font-bold text-slate-900">{row.title}</p>
+            <p className="truncate font-bold text-slate-900">
+              {row.pinned_at && <span aria-hidden className="me-1">📌</span>}
+              {row.title}
+            </p>
             <Link
               to={`/explore/${row.slug}`}
               target="_blank"
@@ -230,10 +255,19 @@ export default function AdminPostsPage() {
         <div className="flex justify-end gap-1">
           <Button
             size="sm"
+            variant="outline"
+            loading={pin.isPending && pin.variables?.id === row.id}
+            onClick={() => pin.mutate({ id: row.id, pinned: !row.pinned_at })}
+          >
+            {row.pinned_at ? "برداشتن سنجاق" : "سنجاق"}
+          </Button>
+          <Button
+            size="sm"
             onClick={() => {
               setEditing(row);
               setForm({
                 type: row.type,
+                card_size: row.card_size,
                 title: row.title,
                 body: row.body ?? "",
                 tags: row.tags.join("، "),
@@ -299,7 +333,7 @@ export default function AdminPostsPage() {
         loading={isLoading}
         error={error ? errorMessage(error) : null}
         empty="پستی ثبت نشده است."
-        minWidthClassName="min-w-[860px]"
+        minWidthClassName="min-w-[960px]"
       />
 
       {mode && (
@@ -324,7 +358,27 @@ export default function AdminPostsPage() {
                 ))}
               </select>
             </label>
-            <label className="flex items-center gap-2 self-end text-sm text-slate-700">
+            <label className="space-y-1 text-xs text-slate-500">
+              اندازه کارت در اکسپلور
+              <select
+                value={form.card_size}
+                onChange={(event) =>
+                  setForm({ ...form, card_size: event.target.value as PostCardSize })
+                }
+                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800"
+              >
+                {POST_CARD_SIZES.map((size) => (
+                  <option key={size} value={size}>
+                    {POST_CARD_SIZE_LABEL[size]}
+                  </option>
+                ))}
+              </select>
+              <span className="block text-[10px] text-slate-400">
+                {POST_CARD_SIZE_HINT[form.card_size]}
+              </span>
+            </label>
+
+            <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2">
               <input
                 type="checkbox"
                 checked={form.is_published}

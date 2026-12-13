@@ -12,6 +12,7 @@ import type { PostItem, PostType } from "@/types";
 import { BehbahanWeatherTile } from "./BehbahanWeatherTile";
 import { GoldPriceTile } from "./GoldPriceTile";
 import {
+  POST_CARD_SPAN,
   POST_TYPE_LABEL,
   POST_TYPE_STYLE,
   postCoverImage,
@@ -28,25 +29,16 @@ const FILTERS: { id: "all" | PostType; label: string }[] = [
   { id: "promo", label: "پیشنهادها" },
 ];
 
-function cardSpan(post: PostItem, index: number): string {
-  // The first post is a tall 1×2 card so the 2-column feed starts with variety
-  // instead of one full-width hero.
-  if (index === 0) return "col-span-1 row-span-2";
-  if (post.type === "news" || post.type === "promo") {
-    return "col-span-2 row-span-1";
-  }
-  return "col-span-1 row-span-1";
-}
-
-function PostTile({ post, index }: { post: PostItem; index: number }) {
+function PostTile({ post }: { post: PostItem }) {
   const image = postCoverImage(post);
-  const featured = index === 0;
+  // Tall cards (2 rows) get a larger headline; the rest stay compact.
+  const tall = post.card_size.startsWith("2");
   return (
     <Link
       to={`/explore/${post.slug}`}
       className={cn(
         "group relative overflow-hidden rounded-2xl bg-slate-900 shadow-sm",
-        cardSpan(post, index),
+        POST_CARD_SPAN[post.card_size],
       )}
     >
       {image ? (
@@ -62,32 +54,42 @@ function PostTile({ post, index }: { post: PostItem; index: number }) {
       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/10" />
 
       <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
-        <span
-          className={cn(
-            "rounded-full px-2 py-0.5 text-[9px] font-black backdrop-blur",
-            POST_TYPE_STYLE[post.type],
+        <div className="flex items-center gap-1.5">
+          <span
+            className={cn(
+              "rounded-full px-2 py-0.5 text-[9px] font-black backdrop-blur",
+              POST_TYPE_STYLE[post.type],
+            )}
+          >
+            {POST_TYPE_LABEL[post.type]}
+          </span>
+          {post.pinned_at && (
+            <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-300 px-2 py-0.5 text-[9px] font-black text-amber-950">
+              <span aria-hidden>📌</span>
+              سنجاق
+            </span>
           )}
-        >
-          {POST_TYPE_LABEL[post.type]}
-        </span>
-        {post.type === "video" && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[9px] font-bold text-white backdrop-blur">
-            <span aria-hidden>▶</span>
-            ویدئو
-          </span>
-        )}
-        {post.type === "promo" && (
-          <span className="max-w-[70%] truncate rounded-full bg-emerald-500 px-2 py-0.5 text-[9px] font-black text-white">
-            {postPromoLabel(post)}
-          </span>
-        )}
+        </div>
+        <div className="flex items-center gap-1.5">
+          {post.type === "video" && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[9px] font-bold text-white backdrop-blur">
+              <span aria-hidden>▶</span>
+              ویدئو
+            </span>
+          )}
+          {post.type === "promo" && (
+            <span className="max-w-[70%] truncate rounded-full bg-emerald-500 px-2 py-0.5 text-[9px] font-black text-white">
+              {postPromoLabel(post)}
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="absolute inset-x-3 bottom-3 text-white">
         <h2
           className={cn(
             "line-clamp-2 font-black leading-6 drop-shadow",
-            featured ? "text-base" : "text-xs",
+            tall ? "text-base" : "text-xs",
           )}
         >
           {post.title}
@@ -203,9 +205,7 @@ export function ExplorePage() {
           ? [0, 1, 2, 3, 4, 5].map((index) => (
               <div key={index} className="animate-pulse rounded-2xl bg-slate-100" />
             ))
-          : posts.map((post, index) => (
-              <PostTile key={post.id} post={post} index={index} />
-            ))}
+          : posts.map((post) => <PostTile key={post.id} post={post} />)}
       </div>
 
       <div ref={sentinelRef} className="flex justify-center py-4">

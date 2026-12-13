@@ -178,6 +178,8 @@ export interface PostBusinessRef {
   category: { name: string; icon: string } | null;
 }
 
+export type PostCardSize = "1x1" | "1x2" | "2x1" | "2x2";
+
 export interface PostItem {
   id: string;
   type: PostType;
@@ -188,10 +190,12 @@ export interface PostItem {
   media_url: string | null;
   cover_url: string | null;
   promo_label: string | null;
+  card_size: PostCardSize;
   view_count: number;
   like_count: number;
   is_published: boolean;
   published_at: string | null;
+  pinned_at: string | null;
   created_at: string;
   business: PostBusinessRef | null;
   is_liked?: boolean;

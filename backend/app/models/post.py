@@ -71,6 +71,12 @@ class Post(Base):
         Boolean, nullable=False, default=False, server_default=sa.false()
     )
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Set while the post is pinned to the top of the explorer feed; null = normal order.
+    pinned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Feed tile footprint: rows x columns, e.g. "2x1" = two rows tall, one column wide.
+    card_size: Mapped[str] = mapped_column(
+        String(4), nullable=False, default="1x1", server_default="1x1"
+    )
     view_count: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default=sa.text("0")
     )

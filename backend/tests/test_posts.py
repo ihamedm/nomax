@@ -224,6 +224,65 @@ async def test_admin_can_publish_update_and_delete(client, db_session, create_us
     assert stored.deleted_at is not None
 
 
+async def test_pinned_posts_lead_the_feed_and_can_be_unpinned(
+    client, db_session, create_user
+):
+    admin = await _admin(create_user)
+    older = await _create(client, admin, title="خبر قدیمی")
+    newer = await _create(client, admin, title="خبر تازه")
+    feed = (await client.get("/api/v1/posts")).json()["data"]["items"]
+    assert [item["id"] for item in feed].index(newer["id"]) < [
+        item["id"] for item in feed
+    ].index(older["id"])
+
+    pinned = await client.patch(
+        f"/api/v1/admin/posts/{older['id']}",
+        json={"pinned": True},
+        headers=auth(admin),
+    )
+    assert pinned.status_code == 200
+    assert pinned.json()["data"]["pinned_at"] is not None
+    feed = (await client.get("/api/v1/posts")).json()["data"]["items"]
+    assert feed[0]["id"] == older["id"]
+
+    unpinned = await client.patch(
+        f"/api/v1/admin/posts/{older['id']}",
+        json={"pinned": False},
+        headers=auth(admin),
+    )
+    assert unpinned.json()["data"]["pinned_at"] is None
+    feed = (await client.get("/api/v1/posts")).json()["data"]["items"]
+    assert feed[0]["id"] != older["id"]
+
+
+async def test_card_size_defaults_to_one_by_one_and_is_editable(
+    client, db_session, create_user
+):
+    admin = await _admin(create_user)
+    created = await _create(client, admin, title="کارت معمولی")
+    assert created["card_size"] == "1x1"
+
+    wide = await _create(client, admin, title="کارت بزرگ", card_size="2x2")
+    assert wide["card_size"] == "2x2"
+
+    feed = (await client.get("/api/v1/posts")).json()["data"]["items"]
+    assert {item["slug"]: item["card_size"] for item in feed}[wide["slug"]] == "2x2"
+
+    resized = await client.patch(
+        f"/api/v1/admin/posts/{created['id']}",
+        json={"card_size": "1x2"},
+        headers=auth(admin),
+    )
+    assert resized.json()["data"]["card_size"] == "1x2"
+
+    invalid = await client.patch(
+        f"/api/v1/admin/posts/{created['id']}",
+        json={"card_size": "3x3"},
+        headers=auth(admin),
+    )
+    assert invalid.status_code == 422
+
+
 async def test_post_admin_requires_the_post_permission(client, db_session, create_user):
     owner = await create_user("09125550004", UserRole.OWNER)
     response = await client.get("/api/v1/admin/posts", headers=auth(owner))

@@ -82,6 +82,16 @@ def _type(value: object) -> PostType:
         raise AppError("validation_error", "invalid_post_type", 422)
 
 
+CARD_SIZES = ("1x1", "1x2", "2x1", "2x2")
+
+
+def _card_size(value: object) -> str:
+    size = str(value or "1x1")
+    if size not in CARD_SIZES:
+        raise AppError("validation_error", "invalid_card_size", 422)
+    return size
+
+
 def _business_ref(business: Business | None) -> dict | None:
     if business is None:
         return None
@@ -110,10 +120,12 @@ def _payload(post: Post, *, include_body: bool = True) -> dict:
         "media_url": post.media_url,
         "cover_url": post.cover_url,
         "promo_label": post.promo_label,
+        "card_size": post.card_size,
         "view_count": post.view_count,
         "like_count": post.like_count,
         "is_published": post.is_published,
         "published_at": post.published_at,
+        "pinned_at": post.pinned_at,
         "created_at": post.created_at,
         "business": _business_ref(post.business),
     }
@@ -187,7 +199,12 @@ async def list_posts(
         await session.execute(
             sa.select(Post)
             .where(*conditions)
-            .order_by(Post.published_at.desc(), Post.created_at.desc())
+            # Pinned posts lead the feed, newest pin first; the rest stay newest-published first.
+            .order_by(
+                Post.pinned_at.desc().nulls_last(),
+                Post.published_at.desc(),
+                Post.created_at.desc(),
+            )
             .offset(offset)
             .limit(limit)
         )
@@ -412,6 +429,8 @@ async def create_post(
         business_id=business.id if business is not None else None,
         is_published=is_published,
         published_at=_now() if is_published else None,
+        pinned_at=_now() if payload.get("pinned") else None,
+        card_size=_card_size(payload.get("card_size")),
     )
     _validate_state(post)
     session.add(post)
@@ -467,6 +486,14 @@ async def update_post(
         post.is_published = bool(payload.get("is_published"))
         if post.is_published and post.published_at is None:
             post.published_at = _now()
+    if "pinned" in payload:
+        # Keep the original pin time when re-saved, so the pin order is stable.
+        if bool(payload.get("pinned")):
+            post.pinned_at = post.pinned_at or _now()
+        else:
+            post.pinned_at = None
+    if "card_size" in payload:
+        post.card_size = _card_size(payload.get("card_size"))
 
     _validate_state(post)
     await session.commit()
