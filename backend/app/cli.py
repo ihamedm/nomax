@@ -12,7 +12,7 @@ from sqlalchemy import select
 
 from app.core.errors import AppError
 from app.core.security import hash_password, normalize_phone
-from app.db.demo import seed_demo_businesses
+from app.db.demo import seed_demo_businesses, seed_gold_prices
 from app.db.seed import seed_categories
 from app.db.session import AsyncSessionLocal
 from app.models.user import User, UserRole
@@ -80,6 +80,16 @@ async def _seed_demo(reset: bool) -> None:
     )
 
 
+async def _seed_gold(reset: bool) -> None:
+    async with AsyncSessionLocal() as session:
+        stats = await seed_gold_prices(session, reset=reset)
+        await session.commit()
+    print(
+        f"demo gold prices seeded: {stats['created']} rows "
+        f"for {stats['items']} items (development only)"
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="nomax", description="NOMAX operator commands")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -95,6 +105,11 @@ def main(argv: list[str] | None = None) -> int:
         "seed-demo-businesses", help="seed development businesses around Behbahan"
     )
     demo.add_argument("--reset", action="store_true", help="delete and recreate demo rows")
+
+    gold = subparsers.add_parser(
+        "seed-gold-prices", help="seed a week of demo Behbahan gold prices"
+    )
+    gold.add_argument("--reset", action="store_true", help="delete existing rows first")
 
     args = parser.parse_args(argv)
 
@@ -113,6 +128,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "seed-demo-businesses":
         try:
             asyncio.run(_seed_demo(args.reset))
+        except RuntimeError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        return 0
+
+    if args.command == "seed-gold-prices":
+        try:
+            asyncio.run(_seed_gold(args.reset))
         except RuntimeError as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 1

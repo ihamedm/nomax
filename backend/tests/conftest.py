@@ -188,6 +188,7 @@ async def _clean_state(db_engine):
     """Give every test a clean database and a clean fake Redis."""
     async with engine.begin() as connection:
         for table in (
+            "gold_prices",
             "notification_deliveries",
             "notifications",
             "device_tokens",

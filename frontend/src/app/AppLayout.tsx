@@ -12,7 +12,7 @@ import type { IncomingResponse } from "@/features/quote/types";
 import { cn } from "@/lib/cn";
 import { fa, formatPhone, ROLE_LABELS } from "@/lib/format";
 import { useApi } from "@/lib/query";
-import { isAdmin, useAuth } from "@/stores/auth";
+import { canUseDashboard, useAuth } from "@/stores/auth";
 import { useTheme } from "@/stores/theme";
 import { useUi } from "@/stores/ui";
 import type { BusinessListItem } from "@/types";
@@ -494,7 +494,7 @@ export function AppLayout() {
                 {item.label}
               </NavLink>
             ))}
-            {user && isAdmin(user) && (
+            {user && canUseDashboard(user) && (
               <Link
                 to="/admin"
                 onClick={() => setDrawerOpen(false)}

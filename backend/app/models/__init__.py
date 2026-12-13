@@ -16,6 +16,7 @@ from app.models.bookmark import Bookmark
 from app.models.business_like import BusinessLike
 from app.models.post import Post, PostType
 from app.models.post_like import PostLike
+from app.models.gold import GoldItem, GoldPrice
 from app.models.analytics import QuoteDelivery, QuoteDispatchRun, SearchLog
 from app.models.user import User, UserRole
 
@@ -49,6 +50,8 @@ __all__ = [
     "Post",
     "PostType",
     "PostLike",
+    "GoldItem",
+    "GoldPrice",
     "SearchLog",
     "QuoteDelivery",
     "QuoteDispatchRun",

@@ -16,7 +16,7 @@ import { DataTable, type DataColumn, type PageMeta } from "@/features/admin/data
 import { useAuth } from "@/stores/auth";
 import type { AdminUser, PermissionItem, Role } from "@/types";
 
-const ROLES: Role[] = ["customer", "owner", "admin", "superadmin"];
+const ROLES: Role[] = ["customer", "owner", "goldsmith", "admin", "superadmin"];
 
 interface UserFormState {
   full_name: string;
@@ -510,6 +510,7 @@ export function AdminUsersPage() {
                 <option value="">همه نقش‌ها</option>
                 <option value="customer">مشتری</option>
                 <option value="owner">کسب‌وکار</option>
+                <option value="goldsmith">مسئول طلا</option>
                 <option value="admin">مدیر</option>
                 <option value="superadmin">مدیر کل</option>
               </select>
@@ -640,8 +641,8 @@ export function AdminUsersPage() {
               />
             ) : (
               <p className="rounded-xl bg-slate-50 px-4 py-3 text-xs leading-6 text-slate-500">
-                دسترسی‌های دقیق فقط برای نقش «مدیر» معنا دارد. نقش‌های مشتری، کسب‌وکار و
-                مدیر کل از قواعد ثابت خودشان پیروی می‌کنند.
+                دسترسی‌های دقیق فقط برای نقش «مدیر» معنا دارد. نقش‌های مشتری، کسب‌وکار،
+                مسئول طلا و مدیر کل از قواعد ثابت خودشان پیروی می‌کنند.
               </p>
             )}
 
@@ -819,8 +820,9 @@ export function AdminUsersPage() {
             />
           ) : (
             <p className="rounded-xl bg-slate-50 px-4 py-3 text-xs leading-6 text-slate-500">
-              دسترسی‌های دقیق فقط برای نقش «مدیر» انتخاب می‌شوند. برای مدیر کل دسترسی
-              کامل و برای مشتری و کسب‌وکار قواعد ثابت اعمال می‌شود.
+              دسترسی‌های دقیق فقط برای نقش «مدیر» انتخاب می‌شوند. مدیر کل دسترسی کامل دارد،
+              مسئول طلا فقط قیمت طلا را ثبت و ویرایش می‌کند و برای مشتری و کسب‌وکار
+              قواعد ثابت اعمال می‌شود.
             </p>
           )}
 

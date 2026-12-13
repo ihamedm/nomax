@@ -1,4 +1,4 @@
-from app.models.user import User, UserRole
+from app.models.user import GOLDSMITH_PERMISSIONS, User, UserRole
 
 OWNERSHIP_PERMISSIONS = (
     "business.read",
@@ -27,6 +27,9 @@ ADMIN_PERMISSION_CATALOG: list[str] = [
     "ad.manage",
     "post.read",
     "post.manage",
+    "gold.read",
+    "gold.create",
+    "gold.update",
     "storage.manage",
     "stats.read",
     "notification.manage",
@@ -51,6 +54,8 @@ def has_permission(user: User | None, code: str) -> bool:
         return False
     if user.role == UserRole.SUPERADMIN:
         return True
+    if user.role == UserRole.GOLDSMITH:
+        return code in GOLDSMITH_PERMISSIONS
     # Granular permissions are only meaningful for the admin role. A demoted
     # admin must not keep endpoint access through a stale permission list.
     if user.role != UserRole.ADMIN:

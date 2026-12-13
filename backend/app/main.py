@@ -18,6 +18,7 @@ from app.api.v1.auth import router as auth_router
 from app.api.v1.businesses import me_router, router as businesses_router, uploads_router
 from app.api.v1.bookmarks import router as bookmarks_router
 from app.api.v1.files import router as files_router
+from app.api.v1.gold_prices import admin_router as gold_prices_admin_router, router as gold_prices_router
 from app.api.v1.quotes import router as quotes_router
 from app.api.v1.notifications import router as notifications_router
 from app.api.v1.owner_reviews import router as owner_reviews_router
@@ -105,6 +106,8 @@ def create_app() -> FastAPI:
     application.include_router(ads_router, prefix="/api/v1")
     application.include_router(posts_router, prefix="/api/v1")
     application.include_router(posts_admin_router, prefix="/api/v1")
+    application.include_router(gold_prices_router, prefix="/api/v1")
+    application.include_router(gold_prices_admin_router, prefix="/api/v1")
     application.include_router(reviews_router, prefix="/api/v1")
     application.include_router(utility_router, prefix="/api/v1")
     application.include_router(settings_router, prefix="/api/v1")

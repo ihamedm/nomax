@@ -10,7 +10,7 @@ import { isActiveQuote } from "@/features/quote/quote-utils";
 import type { IncomingResponse, Quote } from "@/features/quote/types";
 import { fa, formatPhone, ROLE_LABELS } from "@/lib/format";
 import { useApi } from "@/lib/query";
-import { isAdmin, useAuth } from "@/stores/auth";
+import { canUseDashboard, useAuth } from "@/stores/auth";
 import type { BusinessListItem } from "@/types";
 
 interface BusinessList {
@@ -260,7 +260,7 @@ export default function MeHomePage() {
               />
               {user.is_phone_verified ? "شماره تأییدشده" : "شماره تأییدنشده"}
             </span>
-            {isAdmin(user) && (
+            {user && canUseDashboard(user) && (
               <Link
                 to="/admin"
                 className="inline-flex items-center gap-1 rounded-full bg-brand-600 px-2 py-0.5 text-[9px] font-bold text-white transition hover:bg-brand-700"

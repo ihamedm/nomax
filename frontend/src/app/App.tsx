@@ -32,6 +32,7 @@ import AdminCategoriesPage from "@/features/admin/AdminCategoriesPage";
 import AdminSubcategoriesPage from "@/features/admin/AdminSubcategoriesPage";
 import AdminTagsPage from "@/features/admin/AdminTagsPage";
 import AdminAdsPage from "@/features/admin/AdminAdsPage";
+import AdminGoldPricesPage from "@/features/admin/AdminGoldPricesPage";
 import AdminPostsPage from "@/features/admin/AdminPostsPage";
 import { ExplorePage } from "@/features/explore/ExplorePage";
 import { PostDetailPage } from "@/features/explore/PostDetailPage";
@@ -196,6 +197,7 @@ export function App() {
           <Route path="tags" element={<AdminTagsPage />} />
           <Route path="ads" element={<AdminAdsPage />} />
           <Route path="posts" element={<AdminPostsPage />} />
+          <Route path="gold-prices" element={<AdminGoldPricesPage />} />
           <Route path="settings" element={<AdminSettingsPage />} />
           <Route path="data" element={<AdminDataPage />} />
           <Route path="backups" element={<AdminBackupsPage />} />

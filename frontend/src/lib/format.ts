@@ -12,6 +12,7 @@ export function formatPhone(phone: string): string {
 export const ROLE_LABELS: Record<string, string> = {
   customer: "مشتری",
   owner: "کسب‌وکار",
+  goldsmith: "مسئول طلا",
   admin: "مدیر",
   superadmin: "مدیر کل",
 };
@@ -55,6 +56,7 @@ export const GROUP_LABELS: Record<string, string> = {
   category: "دسته‌بندی‌ها",
   quote: "استعلام‌ها",
   ad: "تبلیغات",
+  gold: "قیمت طلا",
   storage: "فایل‌ها",
   stats: "آمار",
   notification: "اعلان‌ها",
@@ -80,6 +82,9 @@ export const PERMISSION_LABELS: Record<string, string> = {
   "quote.create": "ایجاد استعلام",
   "quote.manage": "مدیریت استعلام‌ها",
   "ad.manage": "مدیریت تبلیغات",
+  "gold.read": "مشاهده قیمت طلا",
+  "gold.create": "ثبت قیمت طلا",
+  "gold.update": "ویرایش قیمت طلا",
   "storage.manage": "مدیریت فایل‌ها و پوشه‌ها",
   "stats.read": "مشاهده آمار",
   "notification.manage": "مدیریت اعلان‌ها",

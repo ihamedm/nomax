@@ -11,7 +11,7 @@ import { normalizeDigits } from "@/lib/digits";
 import { fa } from "@/lib/format";
 import { isValidNationalId } from "@/lib/national-id";
 import { isLocal } from "@/lib/platform";
-import { isAdmin, useAuth } from "@/stores/auth";
+import { canUseDashboard, useAuth } from "@/stores/auth";
 import type { LoginResult } from "@/types";
 
 const PHONE_PATTERN = /^(?:\+?98|0)?9\d{9}$/;
@@ -50,7 +50,7 @@ export function LoginPage() {
   const completedLogin = useRef(false);
 
   if (user && !completedLogin.current) {
-    return <Navigate to={next ?? (isAdmin(user) ? "/admin" : "/me")} state={nextState} replace />;
+    return <Navigate to={next ?? (canUseDashboard(user) ? "/admin" : "/me")} state={nextState} replace />;
   }
 
   function resetFieldState() {
@@ -64,7 +64,7 @@ export function LoginPage() {
   function complete(result: LoginResult) {
     completedLogin.current = true;
     setSession(result.access, result.refresh, result.user);
-    navigate(next ?? (isAdmin(result.user) ? "/admin" : "/me"), {
+    navigate(next ?? (canUseDashboard(result.user) ? "/admin" : "/me"), {
       replace: true,
       state: nextState,
     });

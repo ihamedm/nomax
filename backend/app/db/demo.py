@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.models.business import Business, BusinessStatus
 from app.models.category import Category, Subcategory
+from app.models.gold import GoldItem, GoldPrice
 from app.models.user import User, UserRole
 
 DEMO_OWNERS = [
@@ -478,3 +479,41 @@ async def seed_demo_businesses(session: AsyncSession, reset: bool = False) -> di
 
     await session.flush()
     return {"created": created, "updated": updated, "total": len(DEMO_BUSINESSES)}
+
+
+# Rough Toman prices at the time of writing; the last 7 factors fake a week of
+# gentle movement so the explorer chart has something to draw.
+DEMO_GOLD_BASE = {
+    GoldItem.GOLD_18: 25_600_000,
+    GoldItem.MITHQAL: 110_900_000,
+    GoldItem.COIN_FULL: 252_300_000,
+    GoldItem.COIN_HALF: 126_800_000,
+    GoldItem.COIN_QUARTER: 70_400_000,
+    GoldItem.COIN_GRAM: 37_000_000,
+}
+DEMO_GOLD_FACTORS = [0.982, 0.988, 0.985, 0.994, 0.999, 1.0, 1.006]
+
+
+async def seed_gold_prices(session: AsyncSession, reset: bool = False) -> dict[str, int]:
+    if settings.APP_ENV == "production":
+        raise RuntimeError("demo gold prices cannot be seeded in production")
+
+    if reset:
+        await session.execute(sa.delete(GoldPrice))
+    elif (await session.execute(select(GoldPrice.id).limit(1))).first() is not None:
+        return {"created": 0, "items": len(DEMO_GOLD_BASE)}
+    now = datetime.now(timezone.utc)
+    created = 0
+    for item, base in DEMO_GOLD_BASE.items():
+        for index, factor in enumerate(DEMO_GOLD_FACTORS):
+            days_ago = len(DEMO_GOLD_FACTORS) - 1 - index
+            session.add(
+                GoldPrice(
+                    item=item,
+                    price=round(base * factor),
+                    recorded_at=now - timedelta(days=days_ago),
+                )
+            )
+            created += 1
+    await session.flush()
+    return {"created": created, "items": len(DEMO_GOLD_BASE)}

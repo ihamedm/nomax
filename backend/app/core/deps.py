@@ -78,6 +78,17 @@ def require_permissions(*codes: str):
     return _require
 
 
+def require_any_permission(*codes: str):
+    """Passes when the user holds at least one of the codes."""
+
+    async def _require(user: User = Depends(get_current_user)) -> User:
+        if not any(has_permission(user, code) for code in codes):
+            raise AppError("forbidden", "permission_denied", 403, {"permission": list(codes)})
+        return user
+
+    return _require
+
+
 def require_superadmin(user: User = Depends(get_current_user)) -> User:
     if user.role != UserRole.SUPERADMIN:
         raise AppError("forbidden", "superadmin_required", 403)

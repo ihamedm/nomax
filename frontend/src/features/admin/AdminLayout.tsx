@@ -10,7 +10,7 @@ import { loginPath, returnPath } from "@/lib/auth-redirect";
 import { cn } from "@/lib/cn";
 import { fa, formatPhone, ROLE_LABELS } from "@/lib/format";
 import { useApi } from "@/lib/query";
-import { isAdmin, useAuth } from "@/stores/auth";
+import { canUseDashboard, isAdmin, useAuth } from "@/stores/auth";
 import { useTheme } from "@/stores/theme";
 
 const NAV = [
@@ -24,6 +24,7 @@ const NAV = [
   { to: "/admin/tags", label: "برچسب‌ها", icon: "#", end: false, superadminOnly: false, permission: "category.read" },
   { to: "/admin/ads", label: "بنرها و تبلیغات", icon: "▣", end: false, superadminOnly: false, permission: "ad.manage" },
   { to: "/admin/posts", label: "اکسپلور و اخبار", icon: "▤", end: false, superadminOnly: false, permission: "post.read" },
+  { to: "/admin/gold-prices", label: "قیمت طلا", icon: "◆", end: false, superadminOnly: false, permission: "post.read" },
   { to: "/admin/settings", label: "تنظیمات", icon: "⚙", end: false, superadminOnly: false, permission: "admin.settings.manage" },
   { to: "/admin/files", label: "مدیریت فایل‌ها", icon: "▤", end: false, superadminOnly: false, permission: "storage.manage" },
   { to: "/admin/data", label: "مدل‌های داده", icon: "⛁", end: false, superadminOnly: true, permission: null },
@@ -90,7 +91,13 @@ export function AdminLayout() {
     );
   }
   if (!user) return <Navigate to={loginPath(returnPath(location))} replace />;
-  if (!isAdmin(user)) return <Navigate to="/" replace />;
+  if (!canUseDashboard(user)) return <Navigate to="/" replace />;
+
+  // Goldsmiths get a stripped-down shell with one page and no sidebar.
+  const minimal = user.role === "goldsmith";
+  if (minimal && location.pathname !== "/admin/gold-prices") {
+    return <Navigate to="/admin/gold-prices" replace />;
+  }
 
   const navItems = NAV.filter((item) => {
     if (item.superadminOnly && user.role !== "superadmin") return false;
@@ -103,10 +110,11 @@ export function AdminLayout() {
     navItems.find((item) =>
       item.end ? location.pathname === item.to : location.pathname.startsWith(item.to),
     ) ?? navItems[0];
+  const title = minimal ? "قیمت طلا" : current?.label;
 
   return (
     <div className="admin-shell flex h-[100dvh] w-full overflow-hidden bg-slate-100">
-      {navOpen && (
+      {!minimal && navOpen && (
         <button
           type="button"
           aria-label="بستن منو"
@@ -115,6 +123,7 @@ export function AdminLayout() {
         />
       )}
 
+      {!minimal && (
       <aside
         id="admin-nav"
         className={cn(
@@ -180,25 +189,30 @@ export function AdminLayout() {
           })}
         </nav>
       </aside>
+      )}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 sm:px-4 lg:gap-3 lg:px-5">
           <div className="flex min-w-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setNavOpen(true)}
-              aria-label="باز کردن منو"
-              aria-expanded={navOpen}
-              aria-controls="admin-nav"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 lg:hidden"
-            >
-              <Icon className="h-5 w-5">
-                <path d="M4 6h16M4 12h16M4 18h16" />
-              </Icon>
-            </button>
+            {!minimal && (
+              <button
+                type="button"
+                onClick={() => setNavOpen(true)}
+                aria-label="باز کردن منو"
+                aria-expanded={navOpen}
+                aria-controls="admin-nav"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 lg:hidden"
+              >
+                <Icon className="h-5 w-5">
+                  <path d="M4 6h16M4 12h16M4 18h16" />
+                </Icon>
+              </button>
+            )}
             <div className="min-w-0">
-              <p className="text-[10px] text-slate-400">مدیریت</p>
-              <h1 className="truncate text-sm font-black text-slate-900">{current?.label}</h1>
+              <p className="text-[10px] text-slate-400">
+                {minimal ? "پنل نومکس" : "مدیریت"}
+              </p>
+              <h1 className="truncate text-sm font-black text-slate-900">{title}</h1>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -215,6 +229,8 @@ export function AdminLayout() {
             >
               خروج
             </Button>
+            {!minimal && (
+              <>
             <span className="mx-1 hidden h-6 w-px bg-slate-200 lg:block" aria-hidden />
             <div className="relative">
               <button
@@ -319,8 +335,10 @@ export function AdminLayout() {
                 </>
               )}
             </div>
-            <div className="hidden text-xs font-bold text-slate-800 lg:block">
-              <p className="max-w-40 truncate">{user.full_name || formatPhone(user.phone)}</p>
+              </>
+            )}
+            <div className="min-w-0 text-xs font-bold text-slate-800">
+              <p className="max-w-24 truncate sm:max-w-40">{user.full_name || formatPhone(user.phone)}</p>
             </div>
             <span className="hidden sm:inline-flex">
               <RoleBadge role={user.role} label={ROLE_LABELS[user.role]} />
@@ -341,7 +359,9 @@ export function AdminLayout() {
         </header>
 
         <main className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4 lg:p-6">
-          <Outlet />
+          <div className={minimal ? "mx-auto w-full max-w-2xl" : undefined}>
+            <Outlet />
+          </div>
         </main>
       </div>
 

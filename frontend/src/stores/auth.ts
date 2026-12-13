@@ -52,3 +52,8 @@ export const useAuth = create<AuthState>((set) => ({
 export function isAdmin(user: User | null): boolean {
   return user?.role === "admin" || user?.role === "superadmin";
 }
+
+/** Roles allowed into the dashboard shell; goldsmiths only see the gold board. */
+export function canUseDashboard(user: User | null): boolean {
+  return isAdmin(user) || user?.role === "goldsmith";
+}

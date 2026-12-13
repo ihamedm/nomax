@@ -12,8 +12,13 @@ from app.db.base import Base
 class UserRole(str, Enum):
     CUSTOMER = "customer"
     OWNER = "owner"
+    # Fixed, narrow role: only the gold price board (no delete).
+    GOLDSMITH = "goldsmith"
     ADMIN = "admin"
     SUPERADMIN = "superadmin"
+
+
+GOLDSMITH_PERMISSIONS = frozenset({"gold.read", "gold.create", "gold.update"})
 
 
 class User(Base):
@@ -51,6 +56,8 @@ class User(Base):
     def has_permission(self, code: str) -> bool:
         if self.role == UserRole.SUPERADMIN:
             return True
+        if self.role == UserRole.GOLDSMITH:
+            return code in GOLDSMITH_PERMISSIONS
         if self.role != UserRole.ADMIN:
             return False
         return code in (self.permissions or [])

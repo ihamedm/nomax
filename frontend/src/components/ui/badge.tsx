@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 const ROLE_STYLES: Record<string, string> = {
   customer: "bg-slate-100 text-slate-600",
   owner: "bg-sky-100 text-sky-700",
+  goldsmith: "bg-yellow-100 text-yellow-800",
   admin: "bg-amber-100 text-amber-700",
   superadmin: "bg-brand-100 text-brand-700",
 };

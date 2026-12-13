@@ -10,6 +10,7 @@ import { useApiInfinite } from "@/lib/query";
 import { useSeo } from "@/lib/seo";
 import type { PostItem, PostType } from "@/types";
 import { BehbahanWeatherTile } from "./BehbahanWeatherTile";
+import { GoldPriceTile } from "./GoldPriceTile";
 import {
   POST_TYPE_LABEL,
   POST_TYPE_STYLE,
@@ -197,6 +198,7 @@ export function ExplorePage() {
 
       <div className="grid auto-rows-[10rem] grid-flow-row-dense grid-cols-2 gap-3 sm:auto-rows-[12rem] sm:grid-cols-3">
         <BehbahanWeatherTile />
+        <GoldPriceTile />
         {feed.isLoading
           ? [0, 1, 2, 3, 4, 5].map((index) => (
               <div key={index} className="animate-pulse rounded-2xl bg-slate-100" />
