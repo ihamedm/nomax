@@ -111,6 +111,24 @@ async def test_post_detail_counts_views_and_posts_have_urls(
     assert missing.status_code == 404
 
 
+async def test_share_links_resolve_by_short_id(client, db_session, create_user):
+    admin = await _admin(create_user)
+    created = await _create(client, admin, title="خبر با لینک کوتاه")
+    assert created["short_id"] > 0
+
+    resolved = await client.get(f"/api/v1/posts/short/{created['short_id']}")
+    assert resolved.status_code == 200
+    assert resolved.json()["data"]["slug"] == created["slug"]
+
+    # Drafts and unknown numbers must not leak or 500.
+    draft = await _create(client, admin, title="پیش‌نویس", is_published=False)
+    hidden = await client.get(f"/api/v1/posts/short/{draft['short_id']}")
+    assert hidden.status_code == 404
+
+    missing = await client.get("/api/v1/posts/short/999999")
+    assert missing.status_code == 404
+
+
 async def test_like_and_unlike_a_post(client, db_session, create_user):
     admin = await _admin(create_user)
     created = await _create(client, admin)
@@ -222,6 +240,24 @@ async def test_admin_can_publish_update_and_delete(client, db_session, create_us
         )
     ).scalars().first()
     assert stored.deleted_at is not None
+
+
+async def test_post_summary_is_saved_and_served(client, create_user):
+    admin = await _admin(create_user)
+    created = await _create(client, admin, summary="خلاصه خبر برای صفحه پست")
+    assert created["summary"] == "خلاصه خبر برای صفحه پست"
+
+    detail = await client.get(f"/api/v1/posts/{created['slug']}")
+    assert detail.status_code == 200
+    assert detail.json()["data"]["summary"] == "خلاصه خبر برای صفحه پست"
+
+    cleared = await client.patch(
+        f"/api/v1/admin/posts/{created['id']}",
+        json={"summary": ""},
+        headers=auth(admin),
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["data"]["summary"] is None
 
 
 async def test_pinned_posts_lead_the_feed_and_can_be_unpinned(

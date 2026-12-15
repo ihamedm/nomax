@@ -10,6 +10,7 @@ import { cn } from "@/lib/cn";
 import { fa } from "@/lib/format";
 import { formatJalaliDateTime, formatRelative } from "@/lib/jalali";
 import { useApi } from "@/lib/query";
+import { bodyText, isHtmlBody, sanitizeHtml } from "@/lib/rich-text";
 import { absoluteUrl, useSeo } from "@/lib/seo";
 import { useAuth } from "@/stores/auth";
 import type { PostItem } from "@/types";
@@ -61,6 +62,10 @@ export function PostDetailPage() {
     ["posts", "feed"],
     "/posts?limit=60",
   );
+  // Short share URL (`/?p=110`); falls back to the canonical link if absent.
+  const shareUrl = post
+    ? absoluteUrl(post.short_id ? `/?p=${post.short_id}` : `/explore/${post.slug}`)
+    : "";
 
   const related = useMemo(() => {
     if (!post || post.tags.length === 0) return [];
@@ -84,7 +89,8 @@ export function PostDetailPage() {
   useSeo({
     title: post ? `${post.title} | اکسپلور نومکس` : "اکسپلور نومکس",
     description:
-      post?.body?.slice(0, 160) ||
+      post?.summary ||
+      (post ? bodyText(post.body ?? "").slice(0, 160) : "") ||
       "خبر، عکس و ویدئوی شهر بهبهان و پیشنهادهای ویژه کسب‌وکارهای محلی.",
     path: `/explore/${slug}`,
     image: post ? postCoverImage(post) : null,
@@ -95,7 +101,7 @@ export function PostDetailPage() {
                 "@context": "https://schema.org",
                 "@type": "VideoObject",
                 name: post.title,
-                description: post.body || post.title,
+                description: post.summary || bodyText(post.body ?? "") || post.title,
                 thumbnailUrl: post.cover_url ? [post.cover_url] : undefined,
                 uploadDate: post.published_at || post.created_at,
                 contentUrl: post.media_url,
@@ -104,7 +110,7 @@ export function PostDetailPage() {
                 "@context": "https://schema.org",
                 "@type": "NewsArticle",
                 headline: post.title,
-                description: post.body || post.title,
+                description: post.summary || bodyText(post.body ?? "") || post.title,
                 image: postCoverImage(post) || undefined,
                 datePublished: post.published_at || post.created_at,
                 inLanguage: "fa-IR",
@@ -123,7 +129,7 @@ export function PostDetailPage() {
 
   async function share() {
     if (!post) return;
-    const url = absoluteUrl(`/explore/${post.slug}`);
+    const url = shareUrl;
     if (navigator.share) {
       try {
         await navigator.share({ title: post.title, url });
@@ -195,7 +201,24 @@ export function PostDetailPage() {
           </span>
         </div>
 
+        {/* Publisher attribution shown at the top of every post. */}
+        <a
+          href="https://behbahanema.ir/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex w-fit items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-[10px] font-black text-brand-700 hover:bg-brand-100"
+        >
+          <span aria-hidden>🌐</span>
+          بهبهاناما
+        </a>
+
         <h1 className="text-xl font-black leading-8 text-slate-900">{post.title}</h1>
+
+        {post.summary && (
+          <p className="border-s-2 border-brand-500 ps-3 text-sm leading-7 text-slate-600">
+            {post.summary}
+          </p>
+        )}
 
         {post.tags.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
@@ -211,9 +234,17 @@ export function PostDetailPage() {
           </div>
         )}
 
-        {post.body && (
-          <p className="whitespace-pre-wrap text-sm leading-7 text-slate-600">{post.body}</p>
-        )}
+        {post.body &&
+          (isHtmlBody(post.body) ? (
+            <div
+              className="rich-text text-sm leading-7 text-slate-600"
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(post.body) }}
+            />
+          ) : (
+            <p className="whitespace-pre-wrap text-sm leading-7 text-slate-600">
+              {post.body}
+            </p>
+          ))}
 
         {post.type === "promo" && post.business && (
           <Link
@@ -257,6 +288,17 @@ export function PostDetailPage() {
           <Button variant="outline" onClick={() => void share()}>
             اشتراک‌گذاری
           </Button>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-[10px]">
+          <span className="shrink-0 text-slate-400">لینک کوتاه این پست</span>
+          <a
+            href={shareUrl}
+            dir="ltr"
+            className="truncate text-left font-bold text-brand-700 hover:underline [unicode-bidi:isolate]"
+          >
+            {shareUrl.replace(/^https?:\/\//, "")}
+          </a>
         </div>
       </article>
 

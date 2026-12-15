@@ -22,6 +22,7 @@ export default {
       },
       boxShadow: {
         sheet: "0 -8px 40px -12px rgb(15 23 42 / 0.25)",
+        soft: "0 4px 24px -4px rgb(17 24 39 / 0.04)",
       },
       keyframes: {
         "sheet-in": {

@@ -53,36 +53,29 @@ function PostTile({ post }: { post: PostItem }) {
       )}
       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/10" />
 
-      <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
+      <div className="absolute inset-x-3 top-3 space-y-1.5">
         <div className="flex items-center gap-1.5">
           <span
             className={cn(
-              "rounded-full px-2 py-0.5 text-[9px] font-black backdrop-blur",
+              "shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[9px] font-black backdrop-blur",
               POST_TYPE_STYLE[post.type],
             )}
           >
             {POST_TYPE_LABEL[post.type]}
           </span>
           {post.pinned_at && (
-            <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-300 px-2 py-0.5 text-[9px] font-black text-amber-950">
+            <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full bg-amber-300 px-2 py-0.5 text-[9px] font-black text-amber-950">
               <span aria-hidden>📌</span>
               سنجاق
             </span>
           )}
         </div>
-        <div className="flex items-center gap-1.5">
-          {post.type === "video" && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[9px] font-bold text-white backdrop-blur">
-              <span aria-hidden>▶</span>
-              ویدئو
-            </span>
-          )}
-          {post.type === "promo" && (
-            <span className="max-w-[70%] truncate rounded-full bg-emerald-500 px-2 py-0.5 text-[9px] font-black text-white">
-              {postPromoLabel(post)}
-            </span>
-          )}
-        </div>
+        {post.type === "promo" && (
+          // Own row: the offer label is too long to share a row with the type chip.
+          <span className="block w-fit max-w-full truncate rounded-full bg-emerald-500 px-2 py-0.5 text-[9px] font-black text-white">
+            {postPromoLabel(post)}
+          </span>
+        )}
       </div>
 
       <div className="absolute inset-x-3 bottom-3 text-white">

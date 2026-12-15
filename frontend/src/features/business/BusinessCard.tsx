@@ -1,8 +1,6 @@
 import { Link } from "react-router-dom";
 
-import { Badge } from "@/components/ui/badge";
 import { fa, formatDistance, formatRating } from "@/lib/format";
-import { formatJalaliDateTime, formatRelative } from "@/lib/jalali";
 import type { BusinessListItem } from "@/types";
 
 function LicenseTick() {
@@ -21,84 +19,140 @@ function LicenseTick() {
   );
 }
 
-export function BusinessCard({ business }: { business: BusinessListItem }) {
-  const avatar = business.avatar_url || business.profile_image_url;
-  const subcategories = business.subcategories?.length
-    ? business.subcategories
-    : business.subcategory
-      ? [business.subcategory]
-      : [];
-  return (
-    <Link
-      to={`/businesses/${business.slug}`}
-      className="flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-brand-300 active:bg-brand-50/40"
-    >
-      <div className="flex min-w-0 gap-3">
-        <div className="flex w-16 shrink-0 flex-col items-center">
-          <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border-2 border-slate-200 bg-brand-50 text-2xl">
-            {avatar ? (
-              <img src={avatar} alt="" className="h-full w-full object-cover" loading="lazy" />
-            ) : (
-              <span aria-hidden>{business.category?.icon ?? "🏪"}</span>
-            )}
-          </div>
-          {business.is_verified && (
-            <span className="mt-1 whitespace-nowrap rounded-full bg-brand-600 px-1.5 py-0.5 text-[7px] font-bold leading-3 text-white shadow-xs">
-              تایید هویت شده
+export function BusinessCard({
+  business,
+  variant = "row",
+}: {
+  business: BusinessListItem;
+  variant?: "row" | "featured";
+}) {
+  const photo = business.avatar_url || business.profile_image_url;
+  const categoryName = business.category?.name ?? "کسب‌وکار";
+  const hasRating = business.rating_count > 0;
+  const showLiveBadge = business.is_24h;
+
+  if (variant === "featured") {
+    return (
+      <Link
+        to={`/businesses/${business.slug}`}
+        className="group flex w-[41vw] max-w-[210px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl bg-white shadow-soft transition-colors hover:bg-slate-50/60 sm:w-[210px]"
+      >
+        <div className="relative h-24 w-full overflow-hidden bg-gradient-to-bl from-brand-700 via-brand-600 to-brand-500 sm:h-28">
+          {photo ? (
+            <img
+              src={photo}
+              alt=""
+              loading="lazy"
+              className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
+            />
+          ) : (
+            <span
+              className="absolute inset-0 flex items-center justify-center text-3xl"
+              aria-hidden
+            >
+              {business.category?.icon ?? "🏪"}
             </span>
           )}
-          {business.rating_count > 0 && (
-            <span className="mt-1.5 inline-flex items-center gap-0.5 whitespace-nowrap rounded-lg bg-amber-50 px-1.5 py-0.5 text-[11px] font-bold text-amber-700">
-              ★ {formatRating(business.rating_avg)}
-              <span className="font-normal text-amber-500">({fa(business.rating_count)})</span>
+          <span className="absolute right-2 top-2 max-w-[65%] truncate rounded-full bg-white/90 px-2 py-0.5 text-[9px] font-bold text-slate-900 backdrop-blur">
+            {categoryName}
+          </span>
+          {business.distance_m !== null && (
+            <span className="absolute bottom-2 left-2 rounded-full bg-slate-900/70 px-1.5 py-0.5 text-[9px] font-semibold tabular-nums text-white backdrop-blur">
+              {formatDistance(business.distance_m)}
             </span>
           )}
         </div>
 
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="flex min-w-0 flex-1 items-center gap-1 text-sm font-bold text-slate-900">
-              <span className="min-w-0 truncate">{business.name}</span>
+        <div className="px-3 pb-2 pt-3">
+          <div className="flex items-center justify-between gap-1">
+            <h3 className="flex min-w-0 items-center gap-0.5 text-[12px] font-extrabold text-slate-900">
+              <span className="truncate">{business.name}</span>
               {business.is_license_verified && <LicenseTick />}
             </h3>
-          </div>
-
-          <p className="mt-0.5 truncate text-[11px] text-slate-400">
-            {business.category?.name ?? "دسته‌بندی نشده"}
-            {subcategories.map((item) => ` · ${item.name}`).join("")}
-          </p>
-
-          <p className="mt-1 line-clamp-1 break-words text-xs text-slate-500">
-            {business.short_description}
-          </p>
-
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {business.is_24h && <Badge tone="amber">۲۴ ساعته</Badge>}
-            {business.like_count > 0 && <Badge tone="rose">♥ {fa(business.like_count)}</Badge>}
-            {business.distance_m !== null && (
-              <Badge tone="slate">{formatDistance(business.distance_m)}</Badge>
+            {hasRating && (
+              <span className="shrink-0 text-[10px] font-bold tabular-nums text-slate-900">
+                <span className="text-amber-500">★</span> {formatRating(business.rating_avg)}
+              </span>
             )}
           </div>
 
-          <p className="mt-2 line-clamp-1 break-words text-[11px] text-slate-400">{business.address}</p>
+          <p className="mt-0.5 truncate text-[10px] text-slate-500">{business.address}</p>
 
-          {business.updated_at && (
-            <p className="mt-1.5 text-[10px] text-slate-400">
-              آخرین به‌روزرسانی{" "}
-              <time
-                dateTime={business.updated_at}
-                title={formatJalaliDateTime(business.updated_at)}
-              >
-                {formatRelative(business.updated_at)}
-              </time>
-            </p>
-          )}
+          <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-2 text-[10px]">
+            <span
+              className={
+                showLiveBadge
+                  ? "font-bold tabular-nums text-brand-700"
+                  : "font-semibold text-slate-400"
+              }
+            >
+              {showLiveBadge
+                ? "● ۲۴ ساعته"
+                : business.is_verified
+                  ? "✓ تایید شده"
+                  : business.category?.name ?? ""}
+            </span>
+            <span
+              aria-hidden
+              className="shrink-0 text-xs font-semibold text-slate-500 transition-colors group-hover:text-brand-700"
+            >
+              ←
+            </span>
+          </div>
+        </div>
+      </Link>
+    );
+  }
 
-          {business.bookmark_note && (
-            <p className="mt-2 line-clamp-3 break-words rounded-lg bg-amber-50 px-2 py-1 text-[11px] leading-5 text-amber-800">
-              📝 {business.bookmark_note}
-            </p>
+  return (
+    <Link
+      to={`/businesses/${business.slug}`}
+      className="flex items-center gap-3.5 rounded-3xl bg-white p-3.5 shadow-soft transition-colors hover:bg-slate-50/60 active:bg-brand-50/40"
+    >
+      <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-brand-50 text-2xl">
+        {photo ? (
+          <img src={photo} alt="" loading="lazy" className="h-full w-full object-cover" />
+        ) : (
+          <span aria-hidden>{business.category?.icon ?? "🏪"}</span>
+        )}
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-2 text-[10px]">
+          <span className="max-w-[55%] truncate rounded-md bg-brand-50 px-2 py-0.5 font-bold text-brand-700">
+            {categoryName}
+          </span>
+          {hasRating && (
+            <span className="shrink-0 font-bold tabular-nums text-slate-900">
+              ★ {formatRating(business.rating_avg)} ({fa(business.rating_count)})
+            </span>
           )}
+        </div>
+
+        <h3 className="mt-1 flex items-center gap-1 truncate text-[13px] font-extrabold text-slate-900">
+          <span className="truncate">{business.name}</span>
+          {business.is_license_verified && <LicenseTick />}
+        </h3>
+
+        <p className="mt-0.5 truncate text-[11px] text-slate-500">{business.address}</p>
+
+        {business.bookmark_note && (
+          <p className="mt-1 line-clamp-2 break-words rounded-lg bg-amber-50 px-2 py-1 text-[11px] leading-5 text-amber-800">
+            📝 {business.bookmark_note}
+          </p>
+        )}
+
+        <div className="mt-2 flex items-center justify-between gap-2 text-[10px] tabular-nums">
+          <span
+            className={
+              showLiveBadge ? "font-bold text-brand-700" : "font-semibold text-slate-400"
+            }
+          >
+            {showLiveBadge ? "● ۲۴ ساعته" : business.is_verified ? "✓ تایید شده" : ""}
+          </span>
+          {business.distance_m !== null ? (
+            <span className="text-slate-400">{formatDistance(business.distance_m)}</span>
+          ) : null}
         </div>
       </div>
     </Link>

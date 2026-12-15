@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { useToast } from "@/components/ui/toast";
 import { AdminModal } from "@/features/admin/AdminModal";
 import { DataTable, type DataColumn } from "@/features/admin/data-table";
@@ -18,6 +19,7 @@ import { api, errorMessage, type ApiError } from "@/lib/api";
 import { fa } from "@/lib/format";
 import { formatRelative } from "@/lib/jalali";
 import { useApi } from "@/lib/query";
+import { cleanBodyHtml, isHtmlBody, plainTextToHtml } from "@/lib/rich-text";
 import type { PostCardSize, PostItem, PostType } from "@/types";
 
 interface BusinessOption {
@@ -30,6 +32,7 @@ interface PostForm {
   type: PostType;
   card_size: PostCardSize;
   title: string;
+  summary: string;
   body: string;
   tags: string;
   media_url: string;
@@ -43,6 +46,7 @@ const EMPTY: PostForm = {
   type: "news",
   card_size: "1x1",
   title: "",
+  summary: "",
   body: "",
   tags: "",
   media_url: "",
@@ -110,7 +114,8 @@ export default function AdminPostsPage() {
         type: form.type,
         card_size: form.card_size,
         title: form.title,
-        body: form.body,
+        summary: form.summary,
+        body: cleanBodyHtml(form.body),
         tags: form.tags,
         media_url: form.media_url || null,
         cover_url: form.cover_url || null,
@@ -269,7 +274,12 @@ export default function AdminPostsPage() {
                 type: row.type,
                 card_size: row.card_size,
                 title: row.title,
-                body: row.body ?? "",
+                summary: row.summary ?? "",
+                body: row.body
+                  ? isHtmlBody(row.body)
+                    ? row.body
+                    : plainTextToHtml(row.body)
+                  : "",
                 tags: row.tags.join("، "),
                 media_url: row.media_url ?? "",
                 cover_url: row.cover_url ?? "",
@@ -400,14 +410,25 @@ export default function AdminPostsPage() {
             </label>
 
             <label className="space-y-1 text-xs text-slate-500 sm:col-span-2">
-              متن
+              چکیده خبر (اختیاری)
               <textarea
-                value={form.body}
-                onChange={(event) => setForm({ ...form, body: event.target.value })}
-                rows={5}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800"
+                value={form.summary}
+                rows={2}
+                maxLength={500}
+                onChange={(event) => setForm({ ...form, summary: event.target.value })}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm leading-6 outline-hidden focus:border-brand-400"
+                placeholder="خلاصه کوتاه خبر که زیر عنوان در صفحه پست نمایش داده می‌شود."
               />
             </label>
+
+            <div className="space-y-1 text-xs text-slate-500 sm:col-span-2">
+              متن
+              <RichTextEditor
+                value={form.body}
+                onChange={(body) => setForm({ ...form, body })}
+                placeholder="متن پست…"
+              />
+            </div>
 
             <label className="space-y-1 text-xs text-slate-500 sm:col-span-2">
               هشتگ‌ها

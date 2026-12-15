@@ -2,7 +2,6 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { SearchIcon } from "@/components/ui/icons";
 import { errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/query";
@@ -76,11 +75,9 @@ function BusinessCarousel({
           {empty}
         </p>
       ) : (
-        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto ps-4 pb-2 [scroll-padding-inline-start:1rem] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {items.map((business) => (
-            <div key={business.id} className="flex w-[300px] shrink-0 snap-start">
-              <BusinessCard business={business} />
-            </div>
+            <BusinessCard key={business.id} business={business} variant="featured" />
           ))}
         </div>
       )}
@@ -150,45 +147,51 @@ export function HomePage() {
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 pb-10 pt-4">
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-bl from-brand-700 via-brand-600 to-brand-500 px-5 py-8 text-white sm:px-8 sm:py-10">
-        <div className="pointer-events-none absolute -left-16 -top-16 h-48 w-48 rounded-full bg-white/10" />
-        <div className="pointer-events-none absolute -bottom-20 right-10 h-52 w-52 rounded-full bg-white/10" />
-        <div className="relative">
-          <p className="text-[11px] text-white/70">بازار محلی بهبهان</p>
-          <h1 className="mt-2 max-w-xl text-2xl font-black leading-relaxed sm:text-3xl">
-            کسب‌وکار مورد نظرت رو راحت‌تر پیدا کن
-          </h1>
-          <form onSubmit={submitSearch} className="mt-5 flex max-w-2xl gap-2">
-            <Input
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-              onFocus={() => navigate("/search?focus=1")}
-              placeholder="چه خدمتی لازم داری؟"
-              aria-label="جستجوی کسب‌وکار"
-              enterKeyHint="search"
-              className="h-12 border-white/20 bg-white/15 text-white placeholder:text-white/70 focus:border-white focus:ring-white/30"
-            />
-            <Button
-              type="submit"
-              size="lg"
-              aria-label="جستجو"
-              className="hero-search-action w-12 shrink-0 bg-white px-0 text-brand-700 hover:bg-white/90"
+      <h1 className="sr-only">نومکس | بازار کسب‌وکارها و خدمات محلی بهبهان</h1>
+      <section className="space-y-2">
+        <form
+          onSubmit={submitSearch}
+          className="flex h-12 items-center gap-2.5 rounded-2xl border border-slate-100 bg-white px-4 shadow-soft transition focus-within:border-brand-600/40"
+        >
+          <SearchIcon className="h-4 w-4 shrink-0 text-slate-400" />
+          <input
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+            placeholder="جستجوی هوشمند خدمات، کافه یا تعمیرکار..."
+            aria-label="جستجوی هوشمند"
+            enterKeyHint="search"
+            className="h-full w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+          />
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={() => setSearchTerm("")}
+              className="shrink-0 px-1.5 text-xs text-slate-400 hover:text-slate-700"
+              aria-label="پاک کردن جستجو"
             >
-              <SearchIcon />
-            </Button>
-          </form>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {(trendingQuery.data?.items ?? []).slice(0, 5).map((term) => (
-              <Link
-                key={term}
-                to={`/search?q=${encodeURIComponent(term)}&focus=1`}
-                className="rounded-full bg-white/15 px-3 py-1 text-[11px] text-white/90 hover:bg-white/25"
-              >
-                {term}
-              </Link>
-            ))}
+              ✕
+            </button>
+          )}
+        </form>
+
+        {(trendingQuery.data?.items.length ?? 0) > 0 && (
+          <div className="rounded-2xl border border-slate-100 bg-white p-2.5 shadow-soft">
+            <p className="px-1 text-[10px] font-bold text-slate-400">
+              جستجوهای پیشنهادی بهبهان
+            </p>
+            <div className="flex flex-wrap gap-1.5 pt-1.5">
+              {(trendingQuery.data?.items ?? []).slice(0, 6).map((term) => (
+                <Link
+                  key={term}
+                  to={`/search?q=${encodeURIComponent(term)}&focus=1`}
+                  className="rounded-xl bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-800 transition-colors hover:bg-brand-50 hover:text-brand-700"
+                >
+                  {term}
+                </Link>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </section>
 
       <div className="mt-4">

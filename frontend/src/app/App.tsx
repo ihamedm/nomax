@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from "react";
-import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
 
 import { Button, Spinner } from "@/components/ui/button";
 import { AppLayout } from "@/app/AppLayout";
@@ -36,6 +36,7 @@ import AdminGoldPricesPage from "@/features/admin/AdminGoldPricesPage";
 import AdminPostsPage from "@/features/admin/AdminPostsPage";
 import { ExplorePage } from "@/features/explore/ExplorePage";
 import { PostDetailPage } from "@/features/explore/PostDetailPage";
+import { ShortPostRedirect } from "@/features/explore/ShortPostRedirect";
 import AdminSettingsPage from "@/features/admin/AdminSettingsPage";
 import AdminDataPage from "@/features/admin/AdminDataPage";
 import AdminBackupsPage from "@/features/admin/AdminBackupsPage";
@@ -101,6 +102,12 @@ function NotFoundPage() {
   );
 }
 
+function HomeRoute() {
+  const [params] = useSearchParams();
+  const shortId = params.get("p");
+  return shortId ? <ShortPostRedirect id={shortId} /> : <HomePage />;
+}
+
 export function App() {
   return (
     <>
@@ -108,7 +115,7 @@ export function App() {
       <SessionBootstrap />
       <Routes>
         <Route element={<AppLayout />}>
-          <Route path="/" element={<HomePage />} />
+          <Route path="/" element={<HomeRoute />} />
           <Route path="/search" element={<SearchPage />} />
           <Route path="/categories" element={<CategoriesPage />} />
           <Route path="/quote" element={<Navigate to="/quote/mine" replace />} />

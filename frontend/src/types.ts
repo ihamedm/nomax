@@ -184,7 +184,10 @@ export interface PostItem {
   id: string;
   type: PostType;
   slug: string;
+  /** Database-assigned number used in `/?p=<n>` share links. */
+  short_id: number;
   title: string;
+  summary: string | null;
   body: string | null;
   tags: string[];
   media_url: string | null;

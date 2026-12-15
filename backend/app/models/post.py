@@ -43,6 +43,8 @@ class Post(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4, nullable=False)
+    # Sequential share number (`/?p=110`), assigned by `_next_short_id` on create.
+    short_id: Mapped[int] = mapped_column(Integer, nullable=False, unique=True, index=True)
     type: Mapped[PostType] = mapped_column(
         sa.Enum(
             PostType,
@@ -54,6 +56,8 @@ class Post(Base):
     )
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     slug: Mapped[str] = mapped_column(String(220), nullable=False, unique=True, index=True)
+    # Short lead shown under the title on the post page.
+    summary: Mapped[str | None] = mapped_column(String(500), nullable=True)
     body: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Lowercase hashtags without the leading `#`; used for "similar posts".
     tags: Mapped[list] = mapped_column(

@@ -114,7 +114,9 @@ def _payload(post: Post, *, include_body: bool = True) -> dict:
         "id": str(post.id),
         "type": post.type.value,
         "slug": post.slug,
+        "short_id": post.short_id,
         "title": post.title,
+        "summary": post.summary,
         "body": post.body if include_body else None,
         "tags": post.tags or [],
         "media_url": post.media_url,
@@ -244,6 +246,20 @@ async def get_post(
     await session.commit()
     data["view_count"] += 1
     return {"data": data}
+
+
+@router.get("/short/{short_id}")
+async def resolve_short_link(
+    short_id: int,
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    """Resolve a `/?p=<n>` share link to the post's canonical slug."""
+    post = (
+        await session.execute(_published_query().where(Post.short_id == short_id))
+    ).scalars().unique().first()
+    if post is None:
+        raise AppError("not_found", "post_not_found", 404)
+    return {"data": {"slug": post.slug}}
 
 
 @router.post("/{slug}/like")
@@ -389,6 +405,21 @@ async def upload_post_media(
     }
 
 
+async def _next_short_id(session: AsyncSession) -> int:
+    """Sequential number for `/?p=<n>` share links.
+
+    Postgres uses a sequence so concurrent editors cannot collide; tests run on
+    SQLite, which has a single writer and no sequences.
+    """
+    if session.get_bind().dialect.name == "postgresql":
+        result = await session.execute(sa.text("SELECT nextval('posts_short_id_seq')"))
+        return int(result.scalar_one())
+    result = await session.execute(
+        sa.select(sa.func.coalesce(sa.func.max(Post.short_id), 0) + 1)
+    )
+    return int(result.scalar_one())
+
+
 @admin_router.post("")
 async def create_post(
     payload: dict,
@@ -407,6 +438,7 @@ async def create_post(
     if not title:
         raise AppError("validation_error", "title_required", 422)
     body = _clean_text(payload.get("body"), limit=50_000)
+    summary = _clean_text(payload.get("summary"), limit=500)
     tags = _clean_tags(payload.get("tags"))
     media_url = _clean_url(payload.get("media_url"))
     cover_url = _clean_url(payload.get("cover_url"))
@@ -421,6 +453,8 @@ async def create_post(
         type=post_type,
         title=title,
         slug=await unique_post_slug(session, title),
+        short_id=await _next_short_id(session),
+        summary=summary,
         body=body,
         tags=tags,
         media_url=media_url,
@@ -460,6 +494,8 @@ async def update_post(
         title_value = _clean_text(payload.get("title"), limit=200)
     if "type" in payload:
         post.type = _type(payload.get("type"))
+    if "summary" in payload:
+        post.summary = _clean_text(payload.get("summary"), limit=500)
     if "body" in payload:
         post.body = _clean_text(payload.get("body"), limit=50_000)
     if "tags" in payload:

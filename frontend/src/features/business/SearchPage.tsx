@@ -501,12 +501,12 @@ export function SearchPage() {
       {!qParam && !catParam && !subcatParam && (
         <section className="px-4 pt-4">
           <p className="text-xs font-bold text-slate-500">جستجوهای پرطرفدار</p>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {(trendingQuery.data?.items ?? []).map((term) => (
               <Link
                 key={term}
                 to={`/search?q=${encodeURIComponent(term)}&focus=1`}
-                className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600 hover:border-brand-300 hover:text-brand-700"
+                className="shrink-0 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600 hover:border-brand-300 hover:text-brand-700"
               >
                 {term}
               </Link>
@@ -581,7 +581,7 @@ export function SearchPage() {
             )}
 
             {!loading && !error && items.length > 0 && (
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {items.map((business) => (
                   <BusinessCard key={business.id} business={business} />
                 ))}
