@@ -6,6 +6,7 @@ import {
   isHtmlBody,
   plainTextToHtml,
   sanitizeHtml,
+  withSource,
 } from "@/lib/rich-text";
 
 describe("rich text", () => {
@@ -38,5 +39,17 @@ describe("rich text", () => {
     expect(cleanBodyHtml("")).toBe("");
     expect(cleanBodyHtml("<div><br></div>")).toBe("");
     expect(cleanBodyHtml("<p>متن</p>")).toBe("<p>متن</p>");
+  });
+
+  it("inlines the «بهبهان ما» source link before the first words", () => {
+    const el = document.createElement("div");
+    el.innerHTML = withSource("<h2>تیتر</h2><p>متن خبر</p>");
+    const first = el.querySelector("p");
+    expect(el.querySelector("h2")?.textContent).toBe("تیتر");
+    expect(first?.textContent).toBe("بهبهان ما - متن خبر");
+    expect(first?.querySelector("a")?.getAttribute("href")).toBe(
+      "https://eitaa.com/behbahanema",
+    );
+    expect(withSource("")).toBe("");
   });
 });

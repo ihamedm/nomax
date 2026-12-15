@@ -37,3 +37,21 @@ export function cleanBodyHtml(html: string): string {
   const clean = sanitizeHtml(html);
   return bodyText(clean) ? clean : "";
 }
+
+const SOURCE_LINK =
+  '<a href="https://eitaa.com/behbahanema" target="_blank" rel="noopener noreferrer"' +
+  ' class="font-bold text-amber-700 hover:underline dark:text-amber-400">بهبهان ما</a> - ';
+
+/** Inlines the «بهبهان ما» source line before the first words of a post body. */
+export function withSource(html: string): string {
+  if (!html.trim()) return html;
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  // Prefer the first paragraph so the link is not swallowed by a heading.
+  const target =
+    doc.body.querySelector("p") ??
+    doc.body.querySelector("li, blockquote, h2, h3") ??
+    doc.body.firstElementChild;
+  if (!target) return html;
+  target.insertAdjacentHTML("afterbegin", SOURCE_LINK);
+  return doc.body.innerHTML;
+}

@@ -10,7 +10,7 @@ import { cn } from "@/lib/cn";
 import { fa } from "@/lib/format";
 import { formatJalaliDateTime, formatRelative } from "@/lib/jalali";
 import { useApi } from "@/lib/query";
-import { bodyText, isHtmlBody, sanitizeHtml } from "@/lib/rich-text";
+import { bodyText, isHtmlBody, sanitizeHtml, withSource } from "@/lib/rich-text";
 import { absoluteUrl, useSeo } from "@/lib/seo";
 import { useAuth } from "@/stores/auth";
 import type { PostItem } from "@/types";
@@ -167,14 +167,6 @@ export function PostDetailPage() {
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 pb-10 pt-4">
-      <Link
-        to="/explore"
-        className="mb-3 inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-brand-700"
-      >
-        <span aria-hidden>→</span>
-        بازگشت به اکسپلور
-      </Link>
-
       <article className="space-y-4">
         <PostMedia post={post} />
 
@@ -201,21 +193,10 @@ export function PostDetailPage() {
           </span>
         </div>
 
-        {/* Publisher attribution shown at the top of every post. */}
-        <a
-          href="https://behbahanema.ir/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex w-fit items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-[10px] font-black text-brand-700 hover:bg-brand-100"
-        >
-          <span aria-hidden>🌐</span>
-          بهبهاناما
-        </a>
-
         <h1 className="text-xl font-black leading-8 text-slate-900">{post.title}</h1>
 
         {post.summary && (
-          <p className="border-s-2 border-brand-500 ps-3 text-sm leading-7 text-slate-600">
+          <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm leading-7 text-amber-950 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-100">
             {post.summary}
           </p>
         )}
@@ -238,10 +219,21 @@ export function PostDetailPage() {
           (isHtmlBody(post.body) ? (
             <div
               className="rich-text text-sm leading-7 text-slate-600"
-              dangerouslySetInnerHTML={{ __html: sanitizeHtml(post.body) }}
+              dangerouslySetInnerHTML={{
+                __html: withSource(sanitizeHtml(post.body)),
+              }}
             />
           ) : (
             <p className="whitespace-pre-wrap text-sm leading-7 text-slate-600">
+              <a
+                href="https://eitaa.com/behbahanema"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-amber-700 hover:underline dark:text-amber-400"
+              >
+                بهبهان ما
+              </a>
+              {" - "}
               {post.body}
             </p>
           ))}
@@ -283,7 +275,7 @@ export function PostDetailPage() {
             className="flex-1"
           >
             <span aria-hidden>{post.is_liked ? "♥" : "♡"}</span>
-            {fa(post.like_count)} پسند
+            {fa(post.like_count)} لایک
           </Button>
           <Button variant="outline" onClick={() => void share()}>
             اشتراک‌گذاری
