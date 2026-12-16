@@ -608,7 +608,6 @@ export function AdminHomePage() {
                     ]}
                     items={(data?.top_categories ?? []).map((row) => ({
                       label: row.name,
-                      icon: row.icon,
                       values: { businesses: row.businesses, searches: row.searches },
                     }))}
                     labelWidth={96}

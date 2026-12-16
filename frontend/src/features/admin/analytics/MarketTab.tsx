@@ -1,3 +1,4 @@
+import { SvgIcon } from "@/components/ui/svg-icon";
 import { DataTable, type DataColumn } from "@/features/admin/data-table";
 import { toFa } from "@/lib/digits";
 import type {
@@ -25,7 +26,6 @@ export function MarketTab({ data }: { data: MarketAnalytics }) {
     .slice(0, 10);
   const chartItems = topCategories.map((row) => ({
     label: row.name,
-    icon: row.icon,
     values: { demand: row.demand, businesses: row.businesses },
     total: row.demand,
   }));
@@ -40,7 +40,7 @@ export function MarketTab({ data }: { data: MarketAnalytics }) {
       header: "دسته‌بندی",
       cell: (row) => (
         <div className="flex items-center gap-2">
-          <span className="text-base">{row.icon}</span>
+          <SvgIcon icon={row.icon} className="h-4 w-4" />
           <span className="text-xs font-bold text-slate-800">{row.name}</span>
         </div>
       ),

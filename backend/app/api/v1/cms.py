@@ -12,7 +12,7 @@ from app.core.errors import AppError
 from app.core.redis import get_redis
 from app.db.session import get_db
 from app.models.ad import Ad
-from app.models.category import Category, Subcategory
+from app.models.category import Category, CustomIcon, Subcategory
 from app.models.tag import BusinessTag, Tag
 from app.models.user import User
 from app.schemas.category_suggestion import CategorySuggestionDiagnosticRequest
@@ -23,6 +23,37 @@ router = APIRouter(tags=["cms"])
 
 
 _SLUG_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+# Icons are stored as self-contained SVG markup and inlined into public pages,
+# so only plain shape tags are accepted. Anything script-like is rejected.
+_ICON_MAX_LENGTH = 20_000
+_ICON_TAGS = {"svg", "g", "path", "circle", "rect", "line", "polyline", "polygon", "ellipse", "title"}
+_ICON_TAG_RE = re.compile(r"<\s*/?\s*([a-zA-Z][\w:-]*)")
+_ICON_DENY_RE = re.compile(
+    r"<script|<!|<\?|\son[a-z]+\s*=|javascript:|href|url\s*\(|<style|<foreignObject|<use",
+    re.IGNORECASE,
+)
+
+
+def clean_icon(raw: object) -> str:
+    """Validate an icon value: SVG markup, or a short legacy emoji."""
+    if not isinstance(raw, str) or not raw.strip():
+        return "❓"
+    value = raw.strip()
+    if not value.startswith("<"):
+        if len(value) > 16:
+            raise AppError("validation_error", "icon_must_be_svg", 422)
+        return value
+    if len(value) > _ICON_MAX_LENGTH:
+        raise AppError("validation_error", "icon_too_large", 422)
+    if not re.match(r"<svg[\s>]", value, re.IGNORECASE) or not value.lower().endswith("</svg>"):
+        raise AppError("validation_error", "icon_must_be_svg", 422)
+    if not {tag.lower() for tag in _ICON_TAG_RE.findall(value)} <= _ICON_TAGS:
+        raise AppError("validation_error", "icon_svg_not_allowed", 422)
+    if _ICON_DENY_RE.search(value):
+        raise AppError("validation_error", "icon_svg_not_allowed", 422)
+    # Fixed width/height would fight the CSS box the icon is dropped into.
+    return re.sub(r'\s(?:width|height)\s*=\s*"[^"]*"', "", value, flags=re.IGNORECASE)
 
 
 def _clean_tag_list(raw: object) -> list[str]:
@@ -185,7 +216,7 @@ async def create_category(
     category = Category(
         name=name,
         slug=slug,
-        icon=payload.get("icon") or "❓",
+        icon=clean_icon(payload.get("icon")),
         sort_order=int(payload.get("sort_order") or 0),
         is_active=bool(payload.get("is_active", True)),
     )
@@ -211,6 +242,8 @@ async def update_category(
     if "slug" in payload:
         payload["slug"] = _slug("category", payload, required=True)
         await _ensure_category_slug_free(session, payload["slug"], exclude_id=category.id)
+    if "icon" in payload:
+        payload["icon"] = clean_icon(payload["icon"])
     for field in ("name", "slug", "icon", "sort_order", "is_active"):
         if field in payload:
             setattr(category, field, payload[field])
@@ -262,7 +295,7 @@ async def create_subcategory(
         category_id=category.id,
         name=name,
         slug=slug,
-        icon=payload.get("icon") or "❓",
+        icon=clean_icon(payload.get("icon")),
         sort_order=int(payload.get("sort_order") or 0),
         standard_tags=standard_tags,
         visible_tags=_clean_visible_tags(payload.get("visible_tags"), standard_tags),
@@ -304,6 +337,8 @@ async def update_subcategory(
     if "visible_tags" in payload:
         standard = payload.get("standard_tags", sub.standard_tags or [])
         payload["visible_tags"] = _clean_visible_tags(payload["visible_tags"], standard)
+    if "icon" in payload:
+        payload["icon"] = clean_icon(payload["icon"])
     for field in ("name", "slug", "icon", "sort_order", "standard_tags", "visible_tags", "category_id"):
         if field in payload:
             setattr(sub, field, payload[field])
@@ -652,3 +687,65 @@ async def admin_delete_ad(
     ad.deleted_at = datetime.now(timezone.utc)
     await session.commit()
     return {"data": {"id": ad_id, "deleted": True}}
+
+
+def _icon_item(icon: CustomIcon) -> dict:
+    return {"id": icon.id, "name": icon.name, "svg": icon.svg}
+
+
+@router.get("/admin/icons")
+async def admin_list_custom_icons(
+    actor: User = Depends(require_permissions("category.read")),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    """Custom icons uploaded from the dashboard; built-in ones ship with the app."""
+    del actor
+    icons = (
+        await session.execute(sa.select(CustomIcon).order_by(CustomIcon.name))
+    ).scalars().all()
+    return {"data": {"items": [_icon_item(icon) for icon in icons]}}
+
+
+@router.post("/admin/icons")
+async def admin_create_custom_icon(
+    payload: dict,
+    actor: User = Depends(require_permissions("category.manage")),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    del actor
+    name = (payload.get("name") or "").strip()
+    if not name:
+        raise AppError("validation_error", "name_required", 422)
+    if len(name) > 80:
+        raise AppError("validation_error", "name_too_long", 422)
+    svg = clean_icon(payload.get("svg"))
+    if not svg.startswith("<"):
+        raise AppError("validation_error", "icon_must_be_svg", 422)
+    duplicate = (
+        await session.execute(
+            sa.select(CustomIcon.id).where(sa.func.lower(CustomIcon.name) == name.lower())
+        )
+    ).scalars().first()
+    if duplicate is not None:
+        raise AppError("conflict", "icon_name_already_exists", 409)
+    icon = CustomIcon(name=name, svg=svg)
+    session.add(icon)
+    await session.commit()
+    await session.refresh(icon)
+    return {"data": _icon_item(icon)}
+
+
+@router.delete("/admin/icons/{icon_id}")
+async def admin_delete_custom_icon(
+    icon_id: int,
+    actor: User = Depends(require_permissions("category.manage")),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    del actor
+    icon = await session.get(CustomIcon, icon_id)
+    if icon is None:
+        raise AppError("not_found", "icon_not_found", 404)
+    # Categories copy the markup, so deleting the library entry keeps them intact.
+    await session.delete(icon)
+    await session.commit()
+    return {"data": {"id": icon_id, "deleted": True}}

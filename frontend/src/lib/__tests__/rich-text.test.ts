@@ -6,6 +6,7 @@ import {
   isHtmlBody,
   plainTextToHtml,
   sanitizeHtml,
+  sanitizeSvg,
   withSource,
 } from "@/lib/rich-text";
 
@@ -39,6 +40,14 @@ describe("rich text", () => {
     expect(cleanBodyHtml("")).toBe("");
     expect(cleanBodyHtml("<div><br></div>")).toBe("");
     expect(cleanBodyHtml("<p>متن</p>")).toBe("<p>متن</p>");
+  });
+
+  it("keeps icon markup but drops scripts from pasted SVG", () => {
+    const clean = sanitizeSvg(
+      '<svg viewBox="0 0 24 24"><script>alert(1)</script><path d="M0 0h24v24H0z"/></svg>',
+    );
+    expect(clean).not.toContain("script");
+    expect(clean).toContain('<path d="M0 0h24v24H0z"');
   });
 
   it("inlines the «بهبهان ما» source link before the first words", () => {

@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
+import { SvgIcon } from "@/components/ui/svg-icon";
 import { ConfirmSheet } from "@/components/ui/confirm-sheet";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
@@ -407,7 +408,7 @@ export default function AdminBusinessesPage() {
                 loading="lazy"
               />
             ) : (
-              <span aria-hidden>{business.category?.icon ?? "🏪"}</span>
+              <SvgIcon icon={business.category?.icon} fallback="🏪" className="h-6 w-6" />
             )}
           </div>
           <div className="min-w-0">
@@ -689,7 +690,7 @@ export default function AdminBusinessesPage() {
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <span aria-hidden>{detail.category?.icon ?? "🏪"}</span>
+                <SvgIcon icon={detail.category?.icon} fallback="🏪" className="h-6 w-6" />
               )}
             </div>
             <div className="min-w-0">

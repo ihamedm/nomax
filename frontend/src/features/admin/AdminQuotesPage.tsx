@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
+import { SvgIcon } from "@/components/ui/svg-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConfirmSheet } from "@/components/ui/confirm-sheet";
@@ -311,8 +312,9 @@ export default function AdminQuotesPage() {
       cell: (row) => (
         <div className="min-w-48">
           <p className="text-sm font-bold text-slate-800">{row.title}</p>
-          <p className="mt-0.5 text-[11px] text-slate-400">
-            {row.category?.icon} {row.category?.name ?? "بدون دسته"}
+          <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-400">
+            <SvgIcon icon={row.category?.icon} className="h-3.5 w-3.5" />
+            {row.category?.name ?? "بدون دسته"}
             {row.is_urgent ? " · فوری" : ""}
           </p>
         </div>

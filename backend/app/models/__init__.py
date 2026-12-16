@@ -9,7 +9,7 @@ from app.models.license import License
 from app.models.tag import Tag, BusinessTag
 from app.models.suggestion import CategorySuggestion
 from app.models.contact import ContactMessage
-from app.models.category import Category, Subcategory
+from app.models.category import Category, CustomIcon, Subcategory
 from app.models.sms import SmsLog
 from app.models.setting import AppSetting
 from app.models.bookmark import Bookmark
@@ -27,6 +27,7 @@ __all__ = [
     "BusinessStatus",
     "BusinessSubcategory",
     "Category",
+    "CustomIcon",
     "Subcategory",
     "SmsLog",
     "User",

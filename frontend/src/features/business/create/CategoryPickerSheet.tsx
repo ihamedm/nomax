@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { SvgIcon } from "@/components/ui/svg-icon";
 import { Button, Spinner } from "@/components/ui/button";
 import { SearchIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
@@ -297,7 +298,7 @@ export function CategoryPickerSheet({
                       className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-right hover:bg-slate-50"
                     >
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-lg">
-                        {category.icon || "🏷️"}
+                        <SvgIcon icon={category.icon} fallback="🏷️" className="h-5 w-5" />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-bold text-slate-900">
@@ -335,7 +336,7 @@ export function CategoryPickerSheet({
                       )}
                     >
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-base">
-                        {subcategory.icon || "•"}
+                        <SvgIcon icon={subcategory.icon} fallback="•" className="h-5 w-5" />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-slate-800">
@@ -387,7 +388,7 @@ export function CategoryPickerSheet({
                   )}
                 >
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-lg">
-                    {category.icon || "🏷️"}
+                    <SvgIcon icon={category.icon} fallback="🏷️" className="h-5 w-5" />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold text-slate-900">
@@ -475,7 +476,7 @@ export function CategoryPickerSheet({
                 )}
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-base">
-                  {subcategory.icon || "•"}
+                  <SvgIcon icon={subcategory.icon} fallback="•" className="h-5 w-5" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-slate-800">

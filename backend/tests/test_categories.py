@@ -24,7 +24,7 @@ async def test_seed_is_idempotent_and_serves_the_catalog(client, db_session):
 
     by_slug = {item["slug"]: item for item in items}
     assert by_slug["automotive"]["name"] == "خودرو و حمل‌ونقل"
-    assert by_slug["automotive"]["icon"] == "🚗"
+    assert by_slug["automotive"]["icon"].startswith("<svg")
     assert by_slug["automotive"]["subcategory_count"] > 0
     assert [item["sort_order"] for item in items] == sorted(item["sort_order"] for item in items)
 

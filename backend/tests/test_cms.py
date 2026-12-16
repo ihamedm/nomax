@@ -224,3 +224,94 @@ async def test_generic_admin_data_crud_is_superadmin_only(client, create_user):
     admin = await create_user("09160000005", UserRole.ADMIN, permissions=["category.manage"])
     forbidden = await client.get("/api/v1/admin/data/models", headers=auth(admin))
     assert forbidden.status_code == 403
+
+
+SVG_ICON = '<svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>'
+
+
+async def test_icons_are_svg_and_custom_icons_are_managed(client, create_user):
+    admin = await _admin(create_user, phone="09160000006")
+
+    created = await client.post(
+        "/api/v1/admin/categories",
+        json={"name": "دسته آیکن", "slug": "icon-category", "icon": SVG_ICON},
+        headers=auth(admin),
+    )
+    assert created.status_code == 200
+    category_id = created.json()["data"]["id"]
+    assert created.json()["data"]["icon"] == SVG_ICON
+
+    # Fixed width/height would fight the CSS box the icon is rendered into.
+    sized = await client.patch(
+        f"/api/v1/admin/categories/{category_id}",
+        json={"icon": '<svg viewBox="0 0 24 24" width="48" height="48"><circle cx="12" cy="12" r="9"/></svg>'},
+        headers=auth(admin),
+    )
+    assert sized.status_code == 200
+    assert "width=" not in sized.json()["data"]["icon"]
+
+    for bad in (
+        '<svg viewBox="0 0 24 24"><script>alert(1)</script></svg>',
+        '<svg viewBox="0 0 24 24"><foreignObject/></svg>',
+        '<svg viewBox="0 0 24 24"><path d="M0 0" onclick="x()"/></svg>',
+        "<div>not svg</div>",
+        "متن طولانی‌تر از حد مجاز",
+    ):
+        rejected = await client.patch(
+            f"/api/v1/admin/categories/{category_id}",
+            json={"icon": bad},
+            headers=auth(admin),
+        )
+        assert rejected.status_code == 422, bad
+
+    sub = await client.post(
+        "/api/v1/admin/subcategories",
+        json={"category_id": category_id, "name": "زیردسته آیکن", "slug": "icon-sub", "icon": SVG_ICON},
+        headers=auth(admin),
+    )
+    assert sub.status_code == 200
+    sub_id = sub.json()["data"]["id"]
+    sub_patch = await client.patch(
+        f"/api/v1/admin/subcategories/{sub_id}", json={"icon": SVG_ICON}, headers=auth(admin)
+    )
+    assert sub_patch.status_code == 200
+
+    icon = await client.post(
+        "/api/v1/admin/icons", json={"name": "قلب", "svg": SVG_ICON}, headers=auth(admin)
+    )
+    assert icon.status_code == 200
+    icon_id = icon.json()["data"]["id"]
+
+    listed = await client.get("/api/v1/admin/icons", headers=auth(admin))
+    assert [item["name"] for item in listed.json()["data"]["items"]] == ["قلب"]
+
+    duplicate = await client.post(
+        "/api/v1/admin/icons", json={"name": "قلب", "svg": SVG_ICON}, headers=auth(admin)
+    )
+    assert duplicate.status_code == 409
+
+    not_svg = await client.post(
+        "/api/v1/admin/icons", json={"name": "متن", "svg": "قلب"}, headers=auth(admin)
+    )
+    assert not_svg.status_code == 422
+
+    deleted = await client.delete(f"/api/v1/admin/icons/{icon_id}", headers=auth(admin))
+    assert deleted.status_code == 200
+    assert (await client.get("/api/v1/admin/icons", headers=auth(admin))).json()["data"]["items"] == []
+
+
+async def test_seed_upgrades_emoji_icons_once(client, db_session):
+    from app.models.category import Category
+
+    await seed_categories(db_session)
+    await db_session.commit()
+    category = (await db_session.execute(sa.select(Category))).scalars().first()
+    assert category.icon.startswith("<svg")
+
+    # A dashboard pick survives the next startup seed.
+    category.icon = SVG_ICON
+    await db_session.commit()
+    await seed_categories(db_session)
+    await db_session.commit()
+    await db_session.refresh(category)
+    assert category.icon == SVG_ICON

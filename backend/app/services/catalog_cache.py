@@ -18,7 +18,7 @@ from app.models.category import Category, Subcategory
 
 logger = logging.getLogger("nomax.catalog_cache")
 
-CACHE_VERSION = 2
+CACHE_VERSION = 3
 CATEGORIES_KEY = f"catalog:v{CACHE_VERSION}:categories"
 SUBCATEGORIES_KEY = f"catalog:v{CACHE_VERSION}:subcategories"
 META_KEY = f"catalog:v{CACHE_VERSION}:meta"

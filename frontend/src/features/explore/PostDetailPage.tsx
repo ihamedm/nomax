@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 
 import { Button, Spinner } from "@/components/ui/button";
+import { SvgIcon } from "@/components/ui/svg-icon";
 import { useToast } from "@/components/ui/toast";
 import { LoginRequiredSheet } from "@/features/auth/LoginRequiredSheet";
 import { api, errorMessage, type ApiError } from "@/lib/api";
@@ -252,7 +253,7 @@ export function PostDetailPage() {
                 />
               ) : (
                 <span aria-hidden className="text-xl">
-                  {post.business.category?.icon ?? "🏪"}
+                  <SvgIcon icon={post.business.category?.icon} fallback="🏪" className="h-6 w-6" />
                 </span>
               )}
             </div>

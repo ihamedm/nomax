@@ -6,9 +6,11 @@ import { Button } from "@/components/ui/button";
 import { ConfirmSheet } from "@/components/ui/confirm-sheet";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import { SvgIcon } from "@/components/ui/svg-icon";
 import { api, errorMessage, type ApiError } from "@/lib/api";
 import { useApi } from "@/lib/query";
 import { AdminModal } from "@/features/admin/AdminModal";
+import { IconPicker } from "@/features/admin/IconPicker";
 import { LayaDiagnosticsModal } from "@/features/admin/LayaDiagnosticsModal";
 import { DataTable, type DataColumn } from "@/features/admin/data-table";
 
@@ -119,7 +121,7 @@ export default function AdminCategoriesPage() {
       cell: (row) => (
         <div>
           <p className="font-bold text-slate-900">
-            <span className="ml-1">{row.icon}</span>
+            <SvgIcon icon={row.icon} className="ml-1 h-4 w-4 align-middle" />
             {row.name}
           </p>
           <p className="mt-0.5 text-[11px] text-slate-400" dir="ltr">
@@ -241,13 +243,10 @@ export default function AdminCategoriesPage() {
                 onChange={(event) => setForm({ ...form, slug: event.target.value.toLowerCase() })}
               />
             </label>
-            <label className="space-y-1 text-xs text-slate-500">
-              آیکن
-              <Input
-                value={form.icon}
-                onChange={(event) => setForm({ ...form, icon: event.target.value })}
-              />
-            </label>
+            <IconPicker
+              value={form.icon}
+              onChange={(icon) => setForm({ ...form, icon })}
+            />
             <label className="space-y-1 text-xs text-slate-500">
               ترتیب
               <Input

@@ -87,7 +87,7 @@ export function MapTab({ data }: { data: AnalyticsMapData }) {
               lat,
               lng,
               title: point.name,
-              subtitle: `${point.category?.icon ?? ""} ${point.category?.name ?? ""}`.trim(),
+              subtitle: point.category?.name ?? "",
               color: COLORS.business,
               compact: viewport.zoom >= 17,
             };

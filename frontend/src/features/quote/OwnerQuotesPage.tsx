@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Badge } from "@/components/ui/badge";
+import { SvgIcon } from "@/components/ui/svg-icon";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button, Spinner } from "@/components/ui/button";
 import { ConfirmSheet } from "@/components/ui/confirm-sheet";
@@ -101,8 +102,9 @@ function NewRequestCard({
         <div className="flex shrink-0 flex-col items-end gap-1.5">
           {quote.is_urgent && <Badge tone="amber">فوری</Badge>}
           {quote.category && (
-            <span className="text-[10px] text-slate-400">
-              {quote.category.icon} {quote.category.name}
+            <span className="flex items-center gap-1 text-[10px] text-slate-400">
+              <SvgIcon icon={quote.category.icon} className="h-3 w-3" />
+              {quote.category.name}
             </span>
           )}
         </div>

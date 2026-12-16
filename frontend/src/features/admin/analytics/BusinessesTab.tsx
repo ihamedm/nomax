@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 
 import { Input } from "@/components/ui/input";
+import { SvgIcon } from "@/components/ui/svg-icon";
 import { RatingStars } from "@/components/ui/stars";
 import { DataTable, type DataColumn } from "@/features/admin/data-table";
 import { cn } from "@/lib/cn";
@@ -165,8 +166,9 @@ export function BusinessesTab({ data }: { data: BusinessPerformance }) {
       sortable: true,
       cell: (row) => (
         <div className="text-[11px] leading-5">
-          <p className="text-slate-700">
-            {row.category?.icon} {row.category?.name ?? "بدون دسته"}
+          <p className="flex items-center gap-1 text-slate-700">
+            <SvgIcon icon={row.category?.icon} className="h-3.5 w-3.5" />
+            {row.category?.name ?? "بدون دسته"}
           </p>
           <p className="text-[10px] text-slate-400">{row.subcategory?.name ?? "بدون زیردسته"}</p>
         </div>

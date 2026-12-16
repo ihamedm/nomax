@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
+import { SvgIcon } from "@/components/ui/svg-icon";
 import { SearchIcon } from "@/components/ui/icons";
 import { errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/query";
@@ -232,9 +233,7 @@ export function HomePage() {
                 to={`/search?cat=${category.slug}`}
                 className="flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-2 py-3 text-center transition-colors hover:border-brand-300 hover:bg-brand-50/40"
               >
-                <span className="text-2xl" aria-hidden>
-                  {category.icon}
-                </span>
+                <SvgIcon icon={category.icon} className="h-7 w-7 text-slate-700" />
                 <span className="line-clamp-1 text-xs font-bold text-slate-800">
                   {category.name}
                 </span>

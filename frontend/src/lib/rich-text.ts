@@ -11,6 +11,11 @@ export function sanitizeHtml(html: string): string {
   return DOMPurify.sanitize(html, { FORBID_ATTR: ["style"] });
 }
 
+/** Icon markup → safe inline SVG (no scripts, no foreign objects). */
+export function sanitizeSvg(markup: string): string {
+  return DOMPurify.sanitize(markup, { USE_PROFILES: { svg: true, svgFilters: true } });
+}
+
 /** Plain-text body → HTML so legacy posts keep their line breaks in the editor. */
 export function plainTextToHtml(text: string): string {
   return text

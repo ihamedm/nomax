@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 
 import { Spinner } from "@/components/ui/button";
+import { SvgIcon } from "@/components/ui/svg-icon";
 import { errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/query";
 import { useSeo } from "@/lib/seo";
@@ -28,7 +29,7 @@ export default function CategoriesPage() {
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {data?.items.map((c) => (
           <Link key={c.id} to={`/search?cat=${c.slug}`} className="flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-2 py-3 text-center">
-            <span className="text-2xl">{c.icon}</span>
+            <SvgIcon icon={c.icon} className="h-7 w-7 text-slate-700" />
             <p className="line-clamp-1 text-xs font-bold text-slate-800">{c.name}</p>
           </Link>
         ))}

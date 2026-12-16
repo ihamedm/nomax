@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Badge } from "@/components/ui/badge";
+import { SvgIcon } from "@/components/ui/svg-icon";
 import { Button, Spinner } from "@/components/ui/button";
 import { ConfirmSheet } from "@/components/ui/confirm-sheet";
 import { RatingStars } from "@/components/ui/stars";
@@ -51,7 +52,7 @@ function OfferCard({
             {business?.profile_image_url ? (
               <img src={business.profile_image_url} alt="" className="h-full w-full object-cover" />
             ) : (
-              business?.category?.icon ?? "🏪"
+              <SvgIcon icon={business?.category?.icon} fallback="🏪" className="h-5 w-5" />
             )}
           </span>
           <div className="min-w-0">
@@ -212,8 +213,9 @@ export default function QuoteDetailPage() {
       <section className="rounded-3xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-center gap-2">
           {quote.category && (
-            <span className="text-[11px] text-slate-400">
-              {quote.category.icon} {quote.category.name}
+            <span className="flex items-center gap-1 text-[11px] text-slate-400">
+              <SvgIcon icon={quote.category.icon} className="h-3.5 w-3.5" />
+              {quote.category.name}
             </span>
           )}
           {quote.is_urgent && <Badge tone="amber">فوری</Badge>}

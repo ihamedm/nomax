@@ -109,7 +109,7 @@ live codes at <http://localhost:8080/admin/dev-otps>.
 | Review moderation | `/admin/reviews` | `review.read` / `review.moderate`; all non-private reviews with business/status filters, search, pagination and approve/decline |
 | Quote dashboard | `/admin/quotes` | `quote.read` / `quote.manage`; stats, filters, search, dispatch waves, manual owner assignment, force-next-wave, detail and cancellation |
 | Messages & announcements | `/admin/notifications` | `notification.manage`; in-app messages to all users, owners, customers or one receiver |
-| Categories & subcategories | `/admin/categories` | `category.read` / `category.manage`; paginated categories, a per-category subcategory list, and a tag sheet with bulk add, visibility toggle (max 6 shown in the wizard), inline delete and business sync |
+| Categories & subcategories | `/admin/categories` | `category.read` / `category.manage`; paginated categories, a per-category subcategory list, an SVG icon picker (Tabler library + custom pasted icons), and a tag sheet with bulk add, visibility toggle (max 6 shown in the wizard), inline delete and business sync |
 | Tags | `/admin/tags` | `category.read` / `category.manage`; paginated CRUD over the tags assigned to businesses |
 | Banners & ads | `/admin/ads` | `ad.manage`; shared modular data table + CRUD |
 | Settings | `/admin/settings` | `admin.settings.manage`; trending search terms and the quote dispatch strategy (`?tab=dispatch`) |
@@ -187,7 +187,9 @@ python3 -m app.cli seed-categories
 
 The tree lives in `backend/app/db/seed_data/categories.json` — 18 categories and
 188 subcategories extracted from the official NOMAX design, including the
-standard service tags used later by search.
+standard service tags used later by search. Every row carries its icon as
+self-contained SVG markup (Tabler); `scripts/apply_category_icons.py` rebuilds
+those defaults, and the seed only replaces legacy emoji so dashboard picks win.
 
 ## Phase 0/1 API
 
@@ -198,6 +200,9 @@ standard service tags used later by search.
 | GET | `/api/v1/categories` | public | 18 categories with subcategory counts |
 | POST | `/api/v1/categories/suggest` | authenticated | two-stage Laya category/subcategory suggestion; always degrades to an empty result |
 | POST | `/api/v1/admin/categories/suggest/diagnose` | `category.read` | admin Laya diagnostics: health, rule/model scores, timings, probe and tuning hints |
+| GET | `/api/v1/admin/icons` | `category.read` | custom SVG icons uploaded from the dashboard |
+| POST | `/api/v1/admin/icons` | `category.manage` | store a pasted SVG icon (validated, script-free) |
+| DELETE | `/api/v1/admin/icons/{id}` | `category.manage` | remove a custom icon; assigned categories keep their copy |
 | GET | `/api/v1/categories/{id}/subcategories` | public | subcategories + standard tags |
 | POST | `/api/v1/auth/otp/request` | public | send (or, in dev, return) an OTP |
 | POST | `/api/v1/auth/otp/verify` | public | exchange OTP for access + refresh tokens |

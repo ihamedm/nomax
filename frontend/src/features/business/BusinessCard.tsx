@@ -1,3 +1,4 @@
+import { SvgIcon } from "@/components/ui/svg-icon";
 import { Link } from "react-router-dom";
 
 import { fa, formatDistance, formatRating } from "@/lib/format";
@@ -46,11 +47,8 @@ export function BusinessCard({
               className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
             />
           ) : (
-            <span
-              className="absolute inset-0 flex items-center justify-center text-3xl"
-              aria-hidden
-            >
-              {business.category?.icon ?? "🏪"}
+            <span className="absolute inset-0 flex items-center justify-center text-3xl">
+              <SvgIcon icon={business.category?.icon} fallback="🏪" className="h-10 w-10" />
             </span>
           )}
           <span className="absolute right-2 top-2 max-w-[65%] truncate rounded-full bg-white/90 px-2 py-0.5 text-[9px] font-bold text-slate-900 backdrop-blur">
@@ -113,7 +111,7 @@ export function BusinessCard({
         {photo ? (
           <img src={photo} alt="" loading="lazy" className="h-full w-full object-cover" />
         ) : (
-          <span aria-hidden>{business.category?.icon ?? "🏪"}</span>
+          <SvgIcon icon={business.category?.icon} fallback="🏪" className="h-9 w-9" />
         )}
       </div>
 

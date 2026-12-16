@@ -16,6 +16,10 @@ from app.models.category import Category, Subcategory
 SEED_PATH = Path(__file__).parent / "seed_data" / "categories.json"
 
 
+def _is_svg(value: str | None) -> bool:
+    return bool(value) and value.lstrip().startswith("<")
+
+
 def load_seed_data() -> list[dict]:
     with SEED_PATH.open(encoding="utf-8") as handle:
         return json.load(handle)
@@ -50,7 +54,9 @@ async def seed_categories(session: AsyncSession) -> dict[str, int]:
             categories_created += 1
         else:
             category.name = item["name"]
-            category.icon = item["icon"]
+            if not _is_svg(category.icon):
+                # Upgrade legacy emoji once; icons picked in the dashboard win.
+                category.icon = item["icon"]
             category.sort_order = item["sort_order"]
             category.deleted_at = None
             categories_updated += 1
@@ -82,7 +88,8 @@ async def seed_categories(session: AsyncSession) -> dict[str, int]:
                 subcategories_created += 1
             else:
                 subcategory.name = sub_item["name"]
-                subcategory.icon = sub_item["icon"]
+                if not _is_svg(subcategory.icon):
+                    subcategory.icon = sub_item["icon"]
                 subcategory.sort_order = sub_item["sort_order"]
                 # Tags are managed in the dashboard; a reseed must not wipe them.
                 subcategory.deleted_at = None

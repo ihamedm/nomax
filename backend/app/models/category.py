@@ -1,7 +1,7 @@
 from datetime import datetime
 
 import sqlalchemy as sa
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, JSON, String, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -13,7 +13,9 @@ class Category(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     slug: Mapped[str] = mapped_column(String(80), nullable=False, unique=True, index=True)
-    icon: Mapped[str] = mapped_column(String(16), nullable=False, default="❓")
+    # Self-contained SVG markup (custom icons included); legacy rows may still
+    # hold a short emoji, which the frontend renders as text.
+    icon: Mapped[str] = mapped_column(Text, nullable=False, default="❓")
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=sa.true())
     created_at: Mapped[datetime] = mapped_column(
@@ -41,7 +43,7 @@ class Subcategory(Base):
     )
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     slug: Mapped[str] = mapped_column(String(80), nullable=False)
-    icon: Mapped[str] = mapped_column(String(16), nullable=False, default="❓")
+    icon: Mapped[str] = mapped_column(Text, nullable=False, default="❓")
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     standard_tags: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=sa.text("'[]'"))
     # Subset of ``standard_tags`` shown in the add-business form. ``None`` means
@@ -56,3 +58,16 @@ class Subcategory(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     category: Mapped[Category] = relationship(back_populates="subcategories")
+
+
+class CustomIcon(Base):
+    """Admin-uploaded SVG icons, reusable from the icon picker."""
+
+    __tablename__ = "custom_icons"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(80), nullable=False, unique=True)
+    svg: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+    )

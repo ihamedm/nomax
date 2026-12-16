@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { Badge } from "@/components/ui/badge";
+import { SvgIcon } from "@/components/ui/svg-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
@@ -202,8 +203,9 @@ export default function QuoteNewPage() {
             >
               <span className="min-w-0">
                 {data.category ? (
-                  <span className="block truncate text-sm font-bold text-brand-700">
-                    {data.category.icon} {data.category.name}
+                  <span className="flex items-center gap-1 truncate text-sm font-bold text-brand-700">
+                    <SvgIcon icon={data.category.icon} className="h-4 w-4" />
+                    {data.category.name}
                   </span>
                 ) : (
                   <span className="block text-sm text-slate-400">
@@ -295,8 +297,9 @@ export default function QuoteNewPage() {
           <div className="rounded-2xl border border-slate-200 bg-white p-4">
             <p className="text-xs font-black text-slate-900">خلاصه درخواست</p>
             <p className="mt-2 text-sm font-bold text-slate-800">{data.title}</p>
-            <p className="mt-1 text-[11px] text-slate-500">
-              {data.category?.icon} {data.category?.name}
+            <p className="mt-1 flex items-center gap-1 text-[11px] text-slate-500">
+              <SvgIcon icon={data.category?.icon} className="h-3.5 w-3.5" />
+              {data.category?.name}
             </p>
             <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-[11px] leading-6 text-slate-500">
               {data.address}

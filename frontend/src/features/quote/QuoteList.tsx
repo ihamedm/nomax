@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
+import { SvgIcon } from "@/components/ui/svg-icon";
 import { Button, Spinner } from "@/components/ui/button";
 import { errorMessage } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -53,8 +54,9 @@ function ActiveQuoteCard({ quote }: { quote: Quote }) {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               {quote.category && (
-                <span className="text-[11px] font-medium text-slate-400">
-                  {quote.category.icon} {quote.category.name}
+                <span className="flex items-center gap-1 text-[11px] font-medium text-slate-400">
+                  <SvgIcon icon={quote.category.icon} className="h-3.5 w-3.5" />
+                  {quote.category.name}
                 </span>
               )}
               {quote.is_urgent && <Badge tone="amber">فوری</Badge>}

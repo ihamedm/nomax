@@ -7,11 +7,13 @@ import { Button, Spinner } from "@/components/ui/button";
 import { ConfirmSheet } from "@/components/ui/confirm-sheet";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import { SvgIcon } from "@/components/ui/svg-icon";
 import { api, errorMessage, type ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { useApi } from "@/lib/query";
 import { MAX_VISIBLE_TAGS } from "@/features/business/create/types";
 import { AdminModal } from "@/features/admin/AdminModal";
+import { IconPicker } from "@/features/admin/IconPicker";
 import { DataTable, type DataColumn } from "@/features/admin/data-table";
 
 interface SubcategoryRow {
@@ -255,8 +257,9 @@ export default function AdminSubcategoriesPage() {
       key: "name",
       header: "زیردسته",
       cell: (row) => (
-        <span className="text-sm text-slate-800">
-          {row.icon} {row.name}
+        <span className="flex items-center gap-1.5 text-sm text-slate-800">
+          <SvgIcon icon={row.icon} className="h-4 w-4" />
+          {row.name}
         </span>
       ),
     },
@@ -368,7 +371,7 @@ export default function AdminSubcategoriesPage() {
             ← بازگشت به دسته‌بندی‌ها
           </Link>
           <h1 className="mt-1 text-lg font-black text-slate-900">
-            {category.icon} زیردسته‌های {category.name}
+            <SvgIcon icon={category.icon} className="h-4 w-4" /> زیردسته‌های {category.name}
           </h1>
           <p className="mt-1 text-xs text-slate-500">
             مدیریت زیردسته‌ها و برچسب‌های هر زیردسته
@@ -414,13 +417,10 @@ export default function AdminSubcategoriesPage() {
                 }
               />
             </label>
-            <label className="space-y-1 text-xs text-slate-500">
-              آیکن
-              <Input
-                value={form.icon}
-                onChange={(event) => setForm({ ...form, icon: event.target.value })}
-              />
-            </label>
+            <IconPicker
+              value={form.icon}
+              onChange={(icon) => setForm({ ...form, icon })}
+            />
             <label className="space-y-1 text-xs text-slate-500">
               ترتیب
               <Input
@@ -445,7 +445,7 @@ export default function AdminSubcategoriesPage() {
 
       <BottomSheet
         open={tagTarget !== null}
-        title={tagTarget ? `برچسب‌های ${tagTarget.icon} ${tagTarget.name}` : ""}
+        title={tagTarget ? `برچسب‌های ${tagTarget.name}` : ""}
         onClose={() => setTagTargetId(null)}
         footer={
           tagTarget ? (

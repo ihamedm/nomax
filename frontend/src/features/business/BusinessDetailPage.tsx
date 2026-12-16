@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
+import { SvgIcon } from "@/components/ui/svg-icon";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button, Spinner } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icons";
@@ -644,7 +645,8 @@ export function BusinessDetailPage() {
             <div className="px-5 pb-5 pt-4">
               <div className="flex items-start justify-between gap-3">
                 <p className="line-clamp-2 min-w-0 break-words text-[11px] font-medium text-slate-400">
-                  {business.category?.icon} {business.category?.name}
+                  <SvgIcon icon={business.category?.icon} className="ml-1 h-3.5 w-3.5 align-middle" />
+                  {business.category?.name}
                   {(business.subcategories?.length
                     ? business.subcategories
                     : business.subcategory

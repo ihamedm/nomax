@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
+import { SvgIcon } from "@/components/ui/svg-icon";
 import { Input } from "@/components/ui/input";
 import { api, errorMessage } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -272,7 +273,7 @@ function SuggestionCard({ suggestion }: { suggestion: CategorySuggestion }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-sm font-black text-slate-900">
-            <span className="ml-1">{suggestion.category.icon}</span>
+            <SvgIcon icon={suggestion.category.icon} className="ml-1 h-4 w-4 align-middle" />
             {suggestion.category.name}
             {suggestion.subcategory ? (
               <span className="font-bold text-slate-500"> › {suggestion.subcategory.name}</span>
@@ -614,7 +615,8 @@ export function LayaDiagnosticsModal({ onClose }: { onClose: () => void }) {
                     <div className="rounded-xl bg-slate-50 px-3 py-2">
                       <p className="text-[10px] text-slate-400">دسته</p>
                       <p className="mt-0.5 text-sm font-bold text-slate-900">
-                        {result.probe.category?.icon} {result.probe.category?.name ?? "—"}
+                        <SvgIcon icon={result.probe.category?.icon} className="ml-1 h-4 w-4 align-middle" />
+                        {result.probe.category?.name ?? "—"}
                       </p>
                       <p className="mt-0.5 text-[10px] text-slate-500">
                         اطمینان: {percent(result.probe.category_confidence)}
@@ -624,7 +626,7 @@ export function LayaDiagnosticsModal({ onClose }: { onClose: () => void }) {
                       <p className="text-[10px] text-slate-400">زیردسته</p>
                       <p className="mt-0.5 text-sm font-bold text-slate-900">
                         {result.probe.subcategory
-                          ? `${result.probe.subcategory.icon} ${result.probe.subcategory.name}`
+                          ? result.probe.subcategory.name
                           : "—"}
                       </p>
                       <p className="mt-0.5 text-[10px] text-slate-500">

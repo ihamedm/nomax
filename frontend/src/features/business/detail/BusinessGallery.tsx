@@ -1,3 +1,4 @@
+import { SvgIcon } from "@/components/ui/svg-icon";
 import { useCallback, useEffect, useRef, useState, type TouchEvent } from "react";
 import { createPortal } from "react-dom";
 
@@ -147,7 +148,7 @@ export function BusinessGallery({ name, images, icon }: BusinessGalleryProps) {
         />
         <div className="relative text-center">
           <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-white bg-white text-3xl shadow-xs">
-            {icon || "🏪"}
+            <SvgIcon icon={icon} fallback="🏪" className="h-8 w-8" />
           </span>
           <p className="mt-3 text-xs text-slate-400">تصویری برای این کسب‌وکار ثبت نشده است.</p>
         </div>
