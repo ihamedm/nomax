@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/input";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { useToast } from "@/components/ui/toast";
 import { AdminModal } from "@/features/admin/AdminModal";
+import { NewsCrawlerPanel } from "@/features/admin/NewsCrawlerPanel";
+import { PostCategoriesPanel } from "@/features/admin/PostCategoriesPanel";
 import { DataTable, type DataColumn } from "@/features/admin/data-table";
 import {
   POST_CARD_SIZES,
@@ -20,7 +22,7 @@ import { fa } from "@/lib/format";
 import { formatRelative } from "@/lib/jalali";
 import { useApi } from "@/lib/query";
 import { cleanBodyHtml, isHtmlBody, plainTextToHtml } from "@/lib/rich-text";
-import type { PostCardSize, PostItem, PostType } from "@/types";
+import type { PostCardSize, PostCategory, PostItem, PostType } from "@/types";
 
 interface BusinessOption {
   id: string;
@@ -39,6 +41,7 @@ interface PostForm {
   cover_url: string;
   promo_label: string;
   business_id: string;
+  category_id: string;
   is_published: boolean;
 }
 
@@ -53,6 +56,7 @@ const EMPTY: PostForm = {
   cover_url: "",
   promo_label: "",
   business_id: "",
+  category_id: "",
   is_published: true,
 };
 
@@ -63,7 +67,12 @@ export default function AdminPostsPage() {
     ["admin", "posts"],
     "/admin/posts?per_page=100",
   );
+  const categoriesQuery = useApi<{ items: PostCategory[] }>(
+    ["admin", "post-categories"],
+    "/admin/posts/categories",
+  );
   const [mode, setMode] = useState<"create" | "edit" | null>(null);
+  const [tab, setTab] = useState<"posts" | "categories" | "crawler">("posts");
   const [editing, setEditing] = useState<PostItem | null>(null);
   const [form, setForm] = useState<PostForm>(EMPTY);
   const [bizQuery, setBizQuery] = useState("");
@@ -121,6 +130,7 @@ export default function AdminPostsPage() {
         cover_url: form.cover_url || null,
         promo_label: form.type === "promo" ? form.promo_label : null,
         business_id: form.type === "promo" ? form.business_id : null,
+        category_id: form.category_id ? Number(form.category_id) : null,
         is_published: form.is_published,
       };
       return mode === "create"
@@ -285,6 +295,7 @@ export default function AdminPostsPage() {
                 cover_url: row.cover_url ?? "",
                 promo_label: row.promo_label ?? "",
                 business_id: row.business?.id ?? "",
+                category_id: row.category ? String(row.category.id) : "",
                 is_published: row.is_published,
               });
               setBizQuery(row.business?.name ?? "");
@@ -322,31 +333,64 @@ export default function AdminPostsPage() {
             خبر، عکس، ویدئو و پیشنهاد ویژه کسب‌وکارها برای صفحه اکسپلور
           </p>
         </div>
-        <Button
-          onClick={() => {
-            setForm(EMPTY);
-            setEditing(null);
-            setBizQuery("");
-            setBizDebounced("");
-            setBizOpen(false);
-            setMode("create");
-          }}
-        >
-          افزودن پست
-        </Button>
+        {tab === "posts" && (
+          <Button
+            onClick={() => {
+              setForm(EMPTY);
+              setEditing(null);
+              setBizQuery("");
+              setBizDebounced("");
+              setBizOpen(false);
+              setMode("create");
+            }}
+          >
+            افزودن پست
+          </Button>
+        )}
       </div>
 
-      <DataTable
-        columns={columns}
-        rows={data?.items ?? []}
-        rowKey={(row) => row.id}
-        loading={isLoading}
-        error={error ? errorMessage(error) : null}
-        empty="پستی ثبت نشده است."
-        minWidthClassName="min-w-[960px]"
-      />
+      <div role="tablist" className="flex w-fit gap-1 rounded-xl bg-slate-100 p-1">
+        {(
+          [
+            ["posts", "پست‌ها"],
+            ["categories", "دسته‌بندی‌ها"],
+            ["crawler", "کراولر خبر"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => setTab(key)}
+            className={
+              tab === key
+                ? "rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-slate-900 shadow-sm"
+                : "rounded-lg px-3 py-1.5 text-xs text-slate-500 hover:text-slate-800"
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
-      {mode && (
+      {tab === "crawler" ? (
+        <NewsCrawlerPanel />
+      ) : tab === "categories" ? (
+        <PostCategoriesPanel />
+      ) : (
+        <>
+          <DataTable
+            columns={columns}
+            rows={data?.items ?? []}
+            rowKey={(row) => row.id}
+            loading={isLoading}
+            error={error ? errorMessage(error) : null}
+            empty="پستی ثبت نشده است."
+            minWidthClassName="min-w-[960px]"
+          />
+
+          {mode && (
         <AdminModal
           title={mode === "create" ? "افزودن پست" : "ویرایش پست"}
           onClose={() => setMode(null)}
@@ -429,6 +473,24 @@ export default function AdminPostsPage() {
                 placeholder="متن پست…"
               />
             </div>
+
+            <label className="space-y-1 text-xs text-slate-500 sm:col-span-2">
+              دسته‌بندی
+              <select
+                value={form.category_id}
+                onChange={(event) =>
+                  setForm({ ...form, category_id: event.target.value })
+                }
+                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800"
+              >
+                <option value="">بدون دسته‌بندی</option>
+                {(categoriesQuery.data?.items ?? []).map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+            </label>
 
             <label className="space-y-1 text-xs text-slate-500 sm:col-span-2">
               هشتگ‌ها
@@ -591,6 +653,8 @@ export default function AdminPostsPage() {
             </div>
           </form>
         </AdminModal>
+          )}
+        </>
       )}
     </div>
   );

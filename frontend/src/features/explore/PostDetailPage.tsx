@@ -26,18 +26,27 @@ function PostMedia({ post }: { post: PostItem }) {
         preload="metadata"
         poster={post.cover_url ?? undefined}
         src={post.media_url}
-        className="aspect-video max-h-[70vh] w-full rounded-2xl bg-black object-contain"
+        className="mx-auto aspect-video max-h-[70vh] w-full max-w-3xl rounded-2xl bg-black object-contain"
       />
     );
   }
   const image = postCoverImage(post);
   if (image) {
     return (
-      <img
-        src={image}
-        alt={post.title}
-        className="max-h-[70vh] w-full rounded-2xl object-cover"
-      />
+      <div className="relative w-full overflow-hidden bg-slate-900">
+        <img
+          src={image}
+          alt=""
+          aria-hidden
+          className="absolute inset-0 h-full w-full scale-105 object-cover blur-md"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/50 via-slate-900/10 to-transparent" />
+        <img
+          src={image}
+          alt={post.title}
+          className="relative mx-auto block max-h-[25vh] w-auto max-w-full object-contain"
+        />
+      </div>
     );
   }
   return (
@@ -167,21 +176,32 @@ export function PostDetailPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 pb-10 pt-4">
-      <article className="space-y-4">
+    <main className="w-full pb-10">
+      <article>
         <PostMedia post={post} />
 
+        <div className="mx-auto w-full max-w-3xl space-y-4 px-4 pt-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span
-            className={cn(
-              "rounded-full px-2.5 py-1 text-[10px] font-black",
-              post.type === "promo"
-                ? "bg-amber-100 text-amber-800"
-                : "bg-brand-50 text-brand-700",
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              className={cn(
+                "rounded-full px-2.5 py-1 text-[10px] font-black",
+                post.type === "promo"
+                  ? "bg-amber-100 text-amber-800"
+                  : "bg-brand-50 text-brand-700",
+              )}
+            >
+              {POST_TYPE_LABEL[post.type]}
+            </span>
+            {post.category && (
+              <Link
+                to={`/explore/category/${post.category.slug}`}
+                className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600 hover:bg-brand-50 hover:text-brand-700"
+              >
+                {post.category.name}
+              </Link>
             )}
-          >
-            {POST_TYPE_LABEL[post.type]}
-          </span>
+          </div>
           <span className="text-[10px] text-slate-400">
             <time
               dateTime={post.published_at ?? post.created_at}
@@ -197,23 +217,9 @@ export function PostDetailPage() {
         <h1 className="text-xl font-black leading-8 text-slate-900">{post.title}</h1>
 
         {post.summary && (
-          <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm leading-7 text-amber-950 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-100">
+          <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-justify text-[13px] leading-6 text-amber-950 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-100">
             {post.summary}
           </p>
-        )}
-
-        {post.tags.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {post.tags.map((tag) => (
-              <Link
-                key={tag}
-                to={`/explore?tag=${encodeURIComponent(tag)}`}
-                className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600 hover:bg-brand-50 hover:text-brand-700"
-              >
-                #{tag}
-              </Link>
-            ))}
-          </div>
         )}
 
         {post.body &&
@@ -238,6 +244,38 @@ export function PostDetailPage() {
               {post.body}
             </p>
           ))}
+
+        {post.tags.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {post.tags.map((tag) => (
+              <Link
+                key={tag}
+                to={`/explore?tag=${encodeURIComponent(tag)}`}
+                className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600 hover:bg-brand-50 hover:text-brand-700"
+              >
+                #{tag}
+              </Link>
+            ))}
+          </div>
+        )}
+
+        {related.length > 0 && (
+          <section className="space-y-2 border-t border-slate-100 pt-4">
+            <h2 className="text-sm font-black text-slate-900">بیشتر بخوانید</h2>
+            <ul className="list-disc space-y-1.5 ps-5 marker:text-slate-400">
+              {related.map((item) => (
+                <li key={item.id}>
+                  <Link
+                    to={`/explore/${item.slug}`}
+                    className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline"
+                  >
+                    {item.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {post.type === "promo" && post.business && (
           <Link
@@ -293,39 +331,9 @@ export function PostDetailPage() {
             {shareUrl.replace(/^https?:\/\//, "")}
           </a>
         </div>
+        </div>
       </article>
 
-      {related.length > 0 && (
-        <section className="mt-8">
-          <h2 className="mb-3 text-sm font-black text-slate-900">پست‌های مشابه</h2>
-          <div className="grid grid-cols-2 gap-3">
-            {related.map((item) => (
-              <Link
-                key={item.id}
-                to={`/explore/${item.slug}`}
-                className="group overflow-hidden rounded-2xl bg-slate-900"
-              >
-                <div className="relative aspect-[4/3]">
-                  {postCoverImage(item) ? (
-                    <img
-                      src={postCoverImage(item) as string}
-                      alt=""
-                      loading="lazy"
-                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                  ) : (
-                    <div className="absolute inset-0 bg-gradient-to-br from-brand-700 to-slate-800" />
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
-                  <p className="absolute inset-x-2 bottom-2 line-clamp-2 text-[11px] font-bold text-white">
-                    {item.title}
-                  </p>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
 
       <LoginRequiredSheet
         open={loginOpen}

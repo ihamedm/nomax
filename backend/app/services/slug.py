@@ -70,3 +70,18 @@ async def unique_post_slug(session: AsyncSession, title: str) -> str:
         slug = f"{base}-{suffix}"
         suffix += 1
     return slug
+
+
+async def next_post_short_id(session: AsyncSession) -> int:
+    """Sequential number for `/?p=<n>` share links.
+
+    Postgres uses a sequence so concurrent editors cannot collide; tests run on
+    SQLite, which has a single writer and no sequences.
+    """
+    if session.get_bind().dialect.name == "postgresql":
+        result = await session.execute(sa.text("SELECT nextval('posts_short_id_seq')"))
+        return int(result.scalar_one())
+    result = await session.execute(
+        sa.select(sa.func.coalesce(sa.func.max(Post.short_id), 0) + 1)
+    )
+    return int(result.scalar_one())

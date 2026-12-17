@@ -35,6 +35,7 @@ import AdminAdsPage from "@/features/admin/AdminAdsPage";
 import AdminGoldPricesPage from "@/features/admin/AdminGoldPricesPage";
 import AdminPostsPage from "@/features/admin/AdminPostsPage";
 import { ExplorePage } from "@/features/explore/ExplorePage";
+import { PostCategoryArchivePage } from "@/features/explore/PostCategoryArchivePage";
 import { PostDetailPage } from "@/features/explore/PostDetailPage";
 import { ShortPostRedirect } from "@/features/explore/ShortPostRedirect";
 import AdminSettingsPage from "@/features/admin/AdminSettingsPage";
@@ -161,6 +162,7 @@ export function App() {
           />
           <Route path="/businesses/:slug" element={<BusinessDetailPage />} />
           <Route path="/explore" element={<ExplorePage />} />
+          <Route path="/explore/category/:slug" element={<PostCategoryArchivePage />} />
           <Route path="/explore/:slug" element={<PostDetailPage />} />
           <Route path="/me" element={<MeLayout />}>
             <Route index element={<MeHomePage />} />

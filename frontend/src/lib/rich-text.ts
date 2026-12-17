@@ -5,10 +5,20 @@ export function isHtmlBody(text: string): boolean {
   return /<\/?[a-z][\s\S]*>/i.test(text);
 }
 
+const TEXT_ALIGN_STYLE =
+  /(?:^|;)\s*text-align\s*:\s*(left|right|center|justify)\s*(?:;|$)/i;
+
 export function sanitizeHtml(html: string): string {
-  // Inline styles are dropped so pasted/editor-generated font sizes and colors
-  // cannot leak the admin dashboard's denser typography into public posts.
-  return DOMPurify.sanitize(html, { FORBID_ATTR: ["style"] });
+  // Allow only the rich-text editor's text-align style; drop any other inline
+  // CSS so pasted/editor font sizes and colors cannot leak into public posts.
+  const clean = DOMPurify.sanitize(html);
+  const doc = new DOMParser().parseFromString(clean, "text/html");
+  for (const element of doc.body.querySelectorAll("[style]")) {
+    const align = TEXT_ALIGN_STYLE.exec(element.getAttribute("style") ?? "");
+    if (align) element.setAttribute("style", `text-align: ${align[1].toLowerCase()}`);
+    else element.removeAttribute("style");
+  }
+  return doc.body.innerHTML;
 }
 
 /** Icon markup → safe inline SVG (no scripts, no foreign objects). */

@@ -341,3 +341,100 @@ async def test_hashtags_are_normalized_and_editable(client, db_session, create_u
         headers=auth(admin),
     )
     assert updated.json()["data"]["tags"] == ["کافه"]
+
+
+async def test_post_categories_crud_assignment_and_archive_filter(
+    client, db_session, create_user
+):
+    admin = await _admin(create_user)
+    created = await client.post(
+        "/api/v1/admin/posts/categories",
+        json={
+            "name": "رویدادها",
+            "slug": "events",
+            "description": "خبرهای رویدادهای شهر",
+            "image_url": "https://cdn.example.com/events.jpg",
+        },
+        headers=auth(admin),
+    )
+    assert created.status_code == 200, created.text
+    category = created.json()["data"]
+    assert category["slug"] == "events"
+    assert category["image_url"].endswith("events.jpg")
+
+    duplicate = await client.post(
+        "/api/v1/admin/posts/categories",
+        json={"name": "تکراری", "slug": "events"},
+        headers=auth(admin),
+    )
+    assert duplicate.status_code == 409
+
+    minimal = await client.post(
+        "/api/v1/admin/posts/categories",
+        json={"name": "شهری", "slug": "city"},
+        headers=auth(admin),
+    )
+    assert minimal.status_code == 200
+    assert minimal.json()["data"]["description"] is None
+    assert minimal.json()["data"]["image_url"] is None
+
+    inside = await _create(
+        client, admin, title="خبر رویداد", category_id=category["id"]
+    )
+    assert inside["category"]["slug"] == "events"
+    await _create(client, admin, title="خبر شهری")
+    await _create(
+        client, admin, title="خبر پیش‌نویس", is_published=False, category_id=category["id"]
+    )
+
+    listed = await client.get("/api/v1/posts/categories")
+    assert [item["slug"] for item in listed.json()["data"]["items"]] == ["events", "city"]
+
+    archive = await client.get("/api/v1/posts/categories/events")
+    assert archive.status_code == 200
+    assert archive.json()["data"]["description"] == "خبرهای رویدادهای شهر"
+
+    filtered = await client.get("/api/v1/posts", params={"category": "events"})
+    assert [item["slug"] for item in filtered.json()["data"]["items"]] == [
+        inside["slug"]
+    ]
+
+    cleared = await client.patch(
+        f"/api/v1/admin/posts/{inside['id']}",
+        json={"category_id": None},
+        headers=auth(admin),
+    )
+    assert cleared.json()["data"]["category"] is None
+
+    updated = await client.patch(
+        f"/api/v1/admin/posts/categories/{category['id']}",
+        json={"name": "مناسبت‌ها", "description": "", "image_url": None},
+        headers=auth(admin),
+    )
+    assert updated.json()["data"]["name"] == "مناسبت‌ها"
+    assert updated.json()["data"]["description"] is None
+    assert updated.json()["data"]["image_url"] is None
+
+    deleted = await client.delete(
+        f"/api/v1/admin/posts/categories/{category['id']}", headers=auth(admin)
+    )
+    assert deleted.status_code == 200
+    assert (await client.get("/api/v1/posts/categories/events")).status_code == 404
+
+
+async def test_post_category_management_requires_posts_permission(
+    client, create_user
+):
+    reader = await create_user(
+        "09125550010", UserRole.ADMIN, permissions=["post.read"]
+    )
+    denied = await client.post(
+        "/api/v1/admin/posts/categories",
+        json={"name": "خبر", "slug": "news"},
+        headers=auth(reader),
+    )
+    assert denied.status_code == 403
+    allowed = await client.get(
+        "/api/v1/admin/posts/categories", headers=auth(reader)
+    )
+    assert allowed.status_code == 200

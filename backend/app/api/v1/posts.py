@@ -5,6 +5,7 @@ database directly. Each published post owns a slug and a public URL.
 """
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import datetime, timezone
 
@@ -14,14 +15,17 @@ from fastapi import APIRouter, Depends, File, Query, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, get_optional_user, require_permissions
+from app.core.config import settings
 from app.core.errors import AppError
 from app.db.session import get_db
 from app.models.business import Business, BusinessStatus
+from app.models.news_crawler import NewsCrawlerRun
 from app.models.post import Post, PostType
+from app.models.post_category import PostCategory
 from app.models.post_like import PostLike
 from app.models.user import User
-from app.services import storage
-from app.services.slug import unique_post_slug
+from app.services import news_crawler, storage
+from app.services.slug import next_post_short_id, unique_post_slug
 
 router = APIRouter(prefix="/posts", tags=["posts"])
 admin_router = APIRouter(prefix="/admin/posts", tags=["admin-posts"])
@@ -109,6 +113,66 @@ def _business_ref(business: Business | None) -> dict | None:
     }
 
 
+def _post_category_ref(category: PostCategory | None) -> dict | None:
+    if category is None:
+        return None
+    return {
+        "id": category.id,
+        "slug": category.slug,
+        "name": category.name,
+        "image_url": category.image_url,
+    }
+
+
+def _post_category_payload(category: PostCategory) -> dict:
+    return {
+        "id": category.id,
+        "slug": category.slug,
+        "name": category.name,
+        "description": category.description,
+        "image_url": category.image_url,
+    }
+
+
+_SLUG_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+
+def _post_category_slug(value: object, *, required: bool = True) -> str:
+    slug = str(value or "").strip().lower()
+    if not slug:
+        if required:
+            raise AppError("validation_error", "slug_required", 422)
+        return ""
+    if not _SLUG_PATTERN.fullmatch(slug):
+        raise AppError("validation_error", "invalid_slug", 422)
+    return slug
+
+
+async def _ensure_post_category_slug_free(
+    session: AsyncSession, slug: str, *, exclude_id: int | None = None
+) -> None:
+    stmt = sa.select(PostCategory.id).where(PostCategory.slug == slug)
+    if exclude_id is not None:
+        stmt = stmt.where(PostCategory.id != exclude_id)
+    if (await session.execute(stmt)).scalars().first() is not None:
+        raise AppError("conflict", "category_slug_already_exists", 409)
+
+
+async def _resolve_post_category(
+    session: AsyncSession, value: object
+) -> PostCategory | None:
+    if value is None or value == "":
+        return None
+    try:
+        category_id = int(value)
+    except (TypeError, ValueError):
+        raise AppError("validation_error", "invalid_category_id", 422)
+    category = await session.get(PostCategory, category_id)
+    if category is None:
+        raise AppError("not_found", "category_not_found", 404)
+    return category
+
+
 def _payload(post: Post, *, include_body: bool = True) -> dict:
     return {
         "id": str(post.id),
@@ -130,6 +194,7 @@ def _payload(post: Post, *, include_body: bool = True) -> dict:
         "pinned_at": post.pinned_at,
         "created_at": post.created_at,
         "business": _business_ref(post.business),
+        "category": _post_category_ref(post.category),
     }
 
 
@@ -177,6 +242,7 @@ def _validate_state(post: Post) -> None:
 @router.get("")
 async def list_posts(
     type: str | None = Query(None),
+    category: str | None = Query(None, max_length=120),
     limit: int = Query(30, ge=1, le=60),
     offset: int = Query(0, ge=0),
     session: AsyncSession = Depends(get_db),
@@ -188,6 +254,8 @@ async def list_posts(
     ]
     if type is not None:
         conditions.append(Post.type == _type(type))
+    if category:
+        conditions.append(Post.category.has(PostCategory.slug == category))
 
     total = int(
         (
@@ -215,6 +283,31 @@ async def list_posts(
         "data": {"items": [_payload(post, include_body=False) for post in posts]},
         "meta": {"total": total, "limit": limit, "offset": offset},
     }
+
+
+@router.get("/categories")
+async def list_post_categories(
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    categories = (
+        await session.execute(
+            sa.select(PostCategory).order_by(PostCategory.id)
+        )
+    ).scalars().all()
+    return {"data": {"items": [_post_category_payload(item) for item in categories]}}
+
+
+@router.get("/categories/{slug}")
+async def get_post_category(
+    slug: str,
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    category = (
+        await session.execute(sa.select(PostCategory).where(PostCategory.slug == slug))
+    ).scalars().first()
+    if category is None:
+        raise AppError("not_found", "category_not_found", 404)
+    return {"data": _post_category_payload(category)}
 
 
 @router.get("/{slug}")
@@ -405,21 +498,6 @@ async def upload_post_media(
     }
 
 
-async def _next_short_id(session: AsyncSession) -> int:
-    """Sequential number for `/?p=<n>` share links.
-
-    Postgres uses a sequence so concurrent editors cannot collide; tests run on
-    SQLite, which has a single writer and no sequences.
-    """
-    if session.get_bind().dialect.name == "postgresql":
-        result = await session.execute(sa.text("SELECT nextval('posts_short_id_seq')"))
-        return int(result.scalar_one())
-    result = await session.execute(
-        sa.select(sa.func.coalesce(sa.func.max(Post.short_id), 0) + 1)
-    )
-    return int(result.scalar_one())
-
-
 @admin_router.post("")
 async def create_post(
     payload: dict,
@@ -447,13 +525,14 @@ async def create_post(
         if post_type == PostType.PROMO
         else None
     )
+    category = await _resolve_post_category(session, payload.get("category_id"))
     is_published = bool(payload.get("is_published"))
 
     post = Post(
         type=post_type,
         title=title,
         slug=await unique_post_slug(session, title),
-        short_id=await _next_short_id(session),
+        short_id=await next_post_short_id(session),
         summary=summary,
         body=body,
         tags=tags,
@@ -461,6 +540,7 @@ async def create_post(
         cover_url=cover_url,
         promo_label=promo_label,
         business_id=business.id if business is not None else None,
+        category_id=category.id if category is not None else None,
         is_published=is_published,
         published_at=_now() if is_published else None,
         pinned_at=_now() if payload.get("pinned") else None,
@@ -504,6 +584,9 @@ async def update_post(
         post.media_url = _clean_url(payload.get("media_url"))
     if "cover_url" in payload:
         post.cover_url = _clean_url(payload.get("cover_url"))
+    if "category_id" in payload:
+        category = await _resolve_post_category(session, payload.get("category_id"))
+        post.category_id = category.id if category is not None else None
     if post.type == PostType.PROMO:
         if "business_id" in payload:
             post.business_id = (await _approved_business(session, payload.get("business_id"))).id
@@ -554,3 +637,133 @@ async def delete_post(
     post.deleted_at = _now()
     await session.commit()
     return {"data": {"id": str(post.id), "deleted": True}}
+
+
+@admin_router.get("/crawler")
+async def news_crawler_status(
+    actor: User = Depends(require_permissions("post.read")),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    """Recent crawler runs plus the settings the dashboard tab reports."""
+    del actor
+    runs = (
+        await session.execute(
+            sa.select(NewsCrawlerRun).order_by(NewsCrawlerRun.started_at.desc()).limit(20)
+        )
+    ).scalars().all()
+    config = await news_crawler.load_settings(session)
+    return {
+        "data": {
+            "latest": news_crawler.run_payload(runs[0]) if runs else None,
+            "runs": [news_crawler.run_payload(run) for run in runs],
+            "settings": news_crawler.settings_payload(config),
+        }
+    }
+
+
+@admin_router.patch("/crawler/settings")
+async def update_news_crawler_settings(
+    payload: dict,
+    actor: User = Depends(require_permissions("post.manage")),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    """Save crawler keywords and poll interval for the worker and manual runs."""
+    del actor
+    config = await news_crawler.save_settings(session, payload)
+    return {"data": news_crawler.settings_payload(config)}
+
+
+@admin_router.post("/crawler/run")
+async def run_news_crawler(
+    actor: User = Depends(require_permissions("post.manage")),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    """Fetch the feed now instead of waiting for the worker schedule."""
+    del actor
+    run = await news_crawler.crawl(session, "manual")
+    return {"data": news_crawler.run_payload(run)}
+
+
+@admin_router.get("/categories")
+async def admin_list_post_categories(
+    actor: User = Depends(require_permissions("post.read")),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    del actor
+    categories = (
+        await session.execute(
+            sa.select(PostCategory).order_by(PostCategory.id)
+        )
+    ).scalars().all()
+    return {"data": {"items": [_post_category_payload(item) for item in categories]}}
+
+
+@admin_router.post("/categories")
+async def create_post_category(
+    payload: dict,
+    actor: User = Depends(require_permissions("post.manage")),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    del actor
+    name = _clean_text(payload.get("name"), limit=120)
+    if not name:
+        raise AppError("validation_error", "name_required", 422)
+    slug = _post_category_slug(payload.get("slug"))
+    await _ensure_post_category_slug_free(session, slug)
+    category = PostCategory(
+        name=name,
+        slug=slug,
+        description=_clean_text(payload.get("description"), limit=1000),
+        image_url=_clean_url(payload.get("image_url")),
+    )
+    session.add(category)
+    await session.commit()
+    await session.refresh(category)
+    return {"data": _post_category_payload(category)}
+
+
+@admin_router.patch("/categories/{category_id}")
+async def update_post_category(
+    category_id: int,
+    payload: dict,
+    actor: User = Depends(require_permissions("post.manage")),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    del actor
+    category = await session.get(PostCategory, category_id)
+    if category is None:
+        raise AppError("not_found", "category_not_found", 404)
+    if "name" in payload:
+        name = _clean_text(payload.get("name"), limit=120)
+        if not name:
+            raise AppError("validation_error", "name_required", 422)
+        category.name = name
+    if "slug" in payload:
+        slug = _post_category_slug(payload.get("slug"))
+        await _ensure_post_category_slug_free(session, slug, exclude_id=category.id)
+        category.slug = slug
+    if "description" in payload:
+        category.description = _clean_text(payload.get("description"), limit=1000)
+    if "image_url" in payload:
+        category.image_url = _clean_url(payload.get("image_url"))
+    await session.commit()
+    await session.refresh(category)
+    return {"data": _post_category_payload(category)}
+
+
+@admin_router.delete("/categories/{category_id}")
+async def delete_post_category(
+    category_id: int,
+    actor: User = Depends(require_permissions("post.manage")),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    del actor
+    category = await session.get(PostCategory, category_id)
+    if category is None:
+        raise AppError("not_found", "category_not_found", 404)
+    await session.execute(
+        sa.update(Post).where(Post.category_id == category_id).values(category_id=None)
+    )
+    await session.delete(category)
+    await session.commit()
+    return {"data": {"id": category_id, "deleted": True}}

@@ -47,7 +47,7 @@ export function BusinessCard({
               className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
             />
           ) : (
-            <span className="absolute inset-0 flex items-center justify-center text-3xl">
+            <span className="absolute inset-0 flex items-center justify-center text-3xl text-white/90">
               <SvgIcon icon={business.category?.icon} fallback="🏪" className="h-10 w-10" />
             </span>
           )}

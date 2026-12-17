@@ -180,6 +180,14 @@ export interface PostBusinessRef {
 
 export type PostCardSize = "1x1" | "1x2" | "2x1" | "2x2";
 
+export interface PostCategory {
+  id: number;
+  slug: string;
+  name: string;
+  description: string | null;
+  image_url: string | null;
+}
+
 export interface PostItem {
   id: string;
   type: PostType;
@@ -201,6 +209,7 @@ export interface PostItem {
   pinned_at: string | null;
   created_at: string;
   business: PostBusinessRef | null;
+  category: PostCategory | null;
   is_liked?: boolean;
 }
 

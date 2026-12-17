@@ -89,6 +89,11 @@ services:
       GEOCODER_COUNTRY_CODES: ${GEOCODER_COUNTRY_CODES:-ir}
       GEOCODER_VIEWBOX: ${GEOCODER_VIEWBOX:-50.18,30.65,50.30,30.54}
       GEOCODER_BOUNDED: ${GEOCODER_BOUNDED:-true}
+      # External news crawler for the news module (dashboard crawler tab).
+      NEWS_CRAWLER_ENABLED: ${NEWS_CRAWLER_ENABLED:-true}
+      NEWS_CRAWLER_KEYWORD: ${NEWS_CRAWLER_KEYWORD:-بهبهان}
+      NEWS_CRAWLER_INTERVAL_MINUTES: ${NEWS_CRAWLER_INTERVAL_MINUTES:-10}
+      NEWS_CRAWLER_MAX_POSTS: ${NEWS_CRAWLER_MAX_POSTS:-10}
       # Optional Laya sidecar, temporarily disabled for the beta. Default off;
       # set LAYA_ENABLED=true after starting the `laya` compose profile.
       SUGGESTIONS_ENABLED: ${SUGGESTIONS_ENABLED:-true}
@@ -161,6 +166,10 @@ services:
       BACKUP_DAILY_HOUR: ${BACKUP_DAILY_HOUR:-3}
       BACKUP_DAILY_MINUTE: ${BACKUP_DAILY_MINUTE:-0}
       BACKUP_TIMEZONE: ${BACKUP_TIMEZONE:-Asia/Tehran}
+      NEWS_CRAWLER_ENABLED: ${NEWS_CRAWLER_ENABLED:-true}
+      NEWS_CRAWLER_KEYWORD: ${NEWS_CRAWLER_KEYWORD:-بهبهان}
+      NEWS_CRAWLER_INTERVAL_MINUTES: ${NEWS_CRAWLER_INTERVAL_MINUTES:-10}
+      NEWS_CRAWLER_MAX_POSTS: ${NEWS_CRAWLER_MAX_POSTS:-10}
     volumes:
       - backups:/data/backups
 

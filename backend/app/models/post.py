@@ -18,6 +18,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 from app.models.business import Business
+from app.models.post_category import PostCategory
 
 
 class PostType(str, Enum):
@@ -43,7 +44,8 @@ class Post(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4, nullable=False)
-    # Sequential share number (`/?p=110`), assigned by `_next_short_id` on create.
+    # Sequential share number (`/?p=110`), assigned by
+    # `next_post_short_id` on create.
     short_id: Mapped[int] = mapped_column(Integer, nullable=False, unique=True, index=True)
     type: Mapped[PostType] = mapped_column(
         sa.Enum(
@@ -71,6 +73,9 @@ class Post(Base):
     business_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("businesses.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    category_id: Mapped[int | None] = mapped_column(
+        ForeignKey("post_categories.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     is_published: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=sa.false()
     )
@@ -96,3 +101,4 @@ class Post(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     business: Mapped[Business | None] = relationship(lazy="joined")
+    category: Mapped[PostCategory | None] = relationship(lazy="joined")

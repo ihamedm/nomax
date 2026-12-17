@@ -30,6 +30,15 @@ describe("rich text", () => {
     expect(clean).toBe("<p>متن</p>");
   });
 
+  it("keeps only text alignment styles from the editor", () => {
+    expect(sanitizeHtml('<p style="text-align: center">متن</p>')).toBe(
+      '<p style="text-align: center">متن</p>',
+    );
+    expect(
+      sanitizeHtml('<h2 style="color:red; text-align: justify">تیتر</h2>'),
+    ).toBe('<h2 style="text-align: justify">تیتر</h2>');
+  });
+
   it("reads the body as plain text for descriptions", () => {
     expect(bodyText("<p>سلام <b>دنیا</b></p>")).toBe("سلام دنیا");
     expect(bodyText("<ul><li>اول</li><li>دوم</li></ul>")).toBe("اول دوم");

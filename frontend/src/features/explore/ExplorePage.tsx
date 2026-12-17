@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { Spinner } from "@/components/ui/button";
@@ -8,28 +8,18 @@ import { fa } from "@/lib/format";
 import { formatRelative } from "@/lib/jalali";
 import { useApiInfinite } from "@/lib/query";
 import { useSeo } from "@/lib/seo";
-import type { PostItem, PostType } from "@/types";
+import type { PostItem } from "@/types";
 import { BehbahanWeatherTile } from "./BehbahanWeatherTile";
 import { GoldPriceTile } from "./GoldPriceTile";
 import {
   POST_CARD_SPAN,
-  POST_TYPE_LABEL,
-  POST_TYPE_STYLE,
   postCoverImage,
   postPromoLabel,
 } from "./post";
 
 const PAGE_SIZE = 12;
 
-const FILTERS: { id: "all" | PostType; label: string }[] = [
-  { id: "all", label: "همه" },
-  { id: "news", label: "خبرها" },
-  { id: "image", label: "عکس" },
-  { id: "video", label: "ویدئو" },
-  { id: "promo", label: "پیشنهادها" },
-];
-
-function PostTile({ post }: { post: PostItem }) {
+export function PostTile({ post }: { post: PostItem }) {
   const image = postCoverImage(post);
   // Tall cards (2 rows) get a larger headline; the rest stay compact.
   const tall = post.card_size.startsWith("2");
@@ -54,24 +44,13 @@ function PostTile({ post }: { post: PostItem }) {
       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/10" />
 
       <div className="absolute inset-x-3 top-3 space-y-1.5">
-        <div className="flex items-center gap-1.5">
-          <span
-            className={cn(
-              "shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[9px] font-black backdrop-blur",
-              POST_TYPE_STYLE[post.type],
-            )}
-          >
-            {POST_TYPE_LABEL[post.type]}
+        {post.pinned_at && (
+          <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full bg-amber-300 px-2 py-0.5 text-[9px] font-black text-amber-950">
+            <span aria-hidden>📌</span>
+            سنجاق
           </span>
-          {post.pinned_at && (
-            <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full bg-amber-300 px-2 py-0.5 text-[9px] font-black text-amber-950">
-              <span aria-hidden>📌</span>
-              سنجاق
-            </span>
-          )}
-        </div>
+        )}
         {post.type === "promo" && (
-          // Own row: the offer label is too long to share a row with the type chip.
           <span className="block w-fit max-w-full truncate rounded-full bg-emerald-500 px-2 py-0.5 text-[9px] font-black text-white">
             {postPromoLabel(post)}
           </span>
@@ -103,12 +82,11 @@ function PostTile({ post }: { post: PostItem }) {
 }
 
 export function ExplorePage() {
-  const [filter, setFilter] = useState<"all" | PostType>("all");
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTag = searchParams.get("tag");
   const feed = useApiInfinite<PostItem>(
-    ["posts", "feed", filter],
-    filter === "all" ? "/posts" : `/posts?type=${filter}`,
+    ["posts", "feed"],
+    "/posts",
     { pageSize: PAGE_SIZE },
   );
 
@@ -162,23 +140,6 @@ export function ExplorePage() {
   return (
     <main className="mx-auto w-full max-w-5xl px-4 pb-10 pt-4">
       <h1 className="sr-only">اکسپلور بهبهان</h1>
-      <div className="mb-4 flex items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {FILTERS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setFilter(item.id)}
-            className={cn(
-              "shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-bold transition-colors",
-              filter === item.id
-                ? "bg-slate-900 text-white"
-                : "bg-white text-slate-500 shadow-sm hover:text-slate-800",
-            )}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
 
       {activeTag && (
         <button

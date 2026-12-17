@@ -148,6 +148,19 @@ class Settings(BaseSettings):
     GEOCODER_VIEWBOX: str = "50.18,30.65,50.30,30.54"
     GEOCODER_BOUNDED: bool = True
 
+    # External news crawler (news module): polls an aggregator feed and drafts
+    # unpublished news posts for admin review when a title mentions the keyword.
+    NEWS_CRAWLER_ENABLED: bool = True
+    NEWS_CRAWLER_FEED_URL: str = "https://www.khabarkhan.site/api/news/latest?limit=100"
+    # `{id}` is replaced with the feed item id.
+    NEWS_CRAWLER_DETAIL_URL: str = "https://www.khabarkhan.site/api/news/{id}"
+    # Default keywords (comma separated); editable in the dashboard.
+    NEWS_CRAWLER_KEYWORD: str = "بهبهان"
+    NEWS_CRAWLER_INTERVAL_MINUTES: int = 10
+    # Cap drafts per run so a burst of matches cannot flood the review queue.
+    NEWS_CRAWLER_MAX_POSTS: int = 10
+    NEWS_CRAWLER_TIMEOUT_SECONDS: float = 20.0
+
     @field_validator("LAYA_BASE_URL")
     @classmethod
     def _normalize_laya_url(cls, value: str) -> str:

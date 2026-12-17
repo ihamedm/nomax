@@ -8,8 +8,9 @@ Two independent wake-up paths are intentional:
 2. Every loop also scans `quote_requests.next_dispatch_at`, so a lost Redis
    message, restart or Redis outage cannot strand an active request.
 
-The worker also expires stale quotes and drains the legacy `scheduled_jobs`
-outbox used by other phases.
+The worker also expires stale quotes, drains the legacy `scheduled_jobs`
+outbox used by other phases, runs the daily backup, and polls the external news
+feed for keyword matches.
 """
 from __future__ import annotations
 
@@ -25,6 +26,7 @@ from app.models.quote import QuoteRequest
 from app.core.redis import redis_client
 from app.services import map_cache, quote_broker
 from app.services.backup_scheduler import run_backup_scheduler
+from app.services.news_crawler import run_scheduler as run_news_crawler_scheduler
 from app.services.outbox import claim_due
 from app.services.quote_dispatcher import retry_due_quote
 from app.services.quote_service import ACTIVE, expire_stale_quotes
@@ -142,6 +144,8 @@ async def main() -> None:
     # The daily database dump runs in this long-lived process; the marker file
     # in the backups volume makes it safe across container restarts.
     asyncio.create_task(run_backup_scheduler(), name="daily-database-backup")
+    # Polls the news feed and drafts keyword matches for admin review.
+    asyncio.create_task(run_news_crawler_scheduler(), name="news-crawler")
     while True:
         try:
             moved = await quote_broker.publish_due()

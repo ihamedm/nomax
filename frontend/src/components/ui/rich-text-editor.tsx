@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import TextAlign from "@tiptap/extension-text-align";
 import { Placeholder } from "@tiptap/extensions";
 
 import { cn } from "@/lib/cn";
@@ -9,6 +10,30 @@ interface RichTextEditorProps {
   value: string;
   onChange: (html: string) => void;
   placeholder?: string;
+}
+
+const ALIGN_ICONS: Record<string, { x: number; w: number }[]> = {
+  right: [11, 12, 9, 12].map((w) => ({ x: 14 - w, w })),
+  center: [11, 12, 9, 12].map((w) => ({ x: 8 - w / 2, w })),
+  left: [11, 12, 9, 12].map((w) => ({ x: 2, w })),
+  justify: [12, 12, 12, 12].map((w) => ({ x: 2, w })),
+};
+
+function AlignIcon({ align }: { align: string }) {
+  return (
+    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 fill-current" aria-hidden>
+      {ALIGN_ICONS[align].map((line, index) => (
+        <rect
+          key={index}
+          x={line.x}
+          y={2.5 + index * 3}
+          width={line.w}
+          height={1.5}
+          rx={0.75}
+        />
+      ))}
+    </svg>
+  );
 }
 
 function ToolButton({
@@ -45,6 +70,7 @@ export function RichTextEditor({ value, onChange, placeholder }: RichTextEditorP
     extensions: [
       // Post bodies only need H2/H3; larger headings belong to the page title.
       StarterKit.configure({ heading: { levels: [2, 3] } }),
+      TextAlign.configure({ types: ["heading", "paragraph"] }),
       Placeholder.configure({ placeholder: placeholder ?? "" }),
     ],
     content: value,
@@ -103,6 +129,23 @@ export function RichTextEditor({ value, onChange, placeholder }: RichTextEditorP
         >
           <span className="underline">U</span>
         </ToolButton>
+        {(
+          [
+            ["right", "راست"],
+            ["center", "وسط"],
+            ["left", "چپ"],
+            ["justify", "دوطرفه"],
+          ] as const
+        ).map(([align, label]) => (
+          <ToolButton
+            key={align}
+            title={`هم‌ترازی ${label}`}
+            active={editor.isActive({ textAlign: align })}
+            onClick={() => editor.chain().focus().setTextAlign(align).run()}
+          >
+            <AlignIcon align={align} />
+          </ToolButton>
+        ))}
         <ToolButton
           title="سرتیتر ۲"
           active={editor.isActive("heading", { level: 2 })}
