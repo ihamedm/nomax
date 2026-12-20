@@ -23,6 +23,7 @@ import {
   postCoverImage,
 } from "@/features/explore/post";
 import { api, errorMessage, type ApiError } from "@/lib/api";
+import { cn } from "@/lib/cn";
 import { fa } from "@/lib/format";
 import { formatRelative } from "@/lib/jalali";
 import { useApi } from "@/lib/query";
@@ -49,6 +50,13 @@ interface PostForm extends PostSeoForm {
   category_id: string;
   is_published: boolean;
 }
+
+const CARD_SIZE_CELLS: Record<PostCardSize, number[]> = {
+  "1x1": [0],
+  "1x2": [0, 1],
+  "2x1": [0, 2],
+  "2x2": [0, 1, 2, 3],
+};
 
 const EMPTY: PostForm = {
   ...EMPTY_POST_SEO,
@@ -438,25 +446,56 @@ export default function AdminPostsPage() {
                 ))}
               </select>
             </label>
-            <label className="space-y-1 text-xs text-slate-500">
+            <div className="space-y-1 text-xs text-slate-500">
               اندازه کارت در اکسپلور
-              <select
-                value={form.card_size}
-                onChange={(event) =>
-                  setForm({ ...form, card_size: event.target.value as PostCardSize })
-                }
-                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800"
+              <div
+                role="radiogroup"
+                aria-label="اندازه کارت در اکسپلور"
+                className="grid grid-cols-4 gap-2"
               >
-                {POST_CARD_SIZES.map((size) => (
-                  <option key={size} value={size}>
-                    {POST_CARD_SIZE_LABEL[size]}
-                  </option>
-                ))}
-              </select>
+                {POST_CARD_SIZES.map((size) => {
+                  const active = form.card_size === size;
+                  return (
+                    <button
+                      key={size}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      aria-label={POST_CARD_SIZE_LABEL[size]}
+                      title={POST_CARD_SIZE_LABEL[size]}
+                      onClick={() => setForm({ ...form, card_size: size })}
+                      className={cn(
+                        "flex flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-medium transition",
+                        active
+                          ? "border-brand-500 bg-brand-50 text-brand-700"
+                          : "border-slate-200 bg-white text-slate-500 hover:border-slate-300",
+                      )}
+                    >
+                      <span
+                        aria-hidden
+                        className="grid h-7 w-7 grid-cols-2 grid-rows-2 gap-0.5"
+                      >
+                        {[0, 1, 2, 3].map((cell) => (
+                          <span
+                            key={cell}
+                            className={cn(
+                              "rounded-[2px]",
+                              CARD_SIZE_CELLS[size].includes(cell)
+                                ? "bg-current"
+                                : "border border-dashed border-slate-300",
+                            )}
+                          />
+                        ))}
+                      </span>
+                      {POST_CARD_SIZE_LABEL[size].replace(/\s*\(.*\)$/, "")}
+                    </button>
+                  );
+                })}
+              </div>
               <span className="block text-[10px] text-slate-400">
                 {POST_CARD_SIZE_HINT[form.card_size]}
               </span>
-            </label>
+            </div>
 
             <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2">
               <input
