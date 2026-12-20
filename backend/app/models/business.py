@@ -91,6 +91,8 @@ class Business(Base):
     # Owner edits waiting for moderation: {field: {"from": ..., "to": ...}}.
     # Cleared on approve/reject; see update_business.
     pending_changes: Mapped[dict | None] = mapped_column(sa.JSON, nullable=True)
+    # Normalized weekly/same-every-day schedule; see services/working_hours.py.
+    working_hours: Mapped[dict | None] = mapped_column(sa.JSON, nullable=True)
     rating_avg: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default=sa.text("0"))
     rating_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=sa.text("0"))
     view_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=sa.text("0"))

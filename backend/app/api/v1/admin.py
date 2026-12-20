@@ -23,6 +23,7 @@ from app.services import dashboard as dashboard_service
 from app.services import map_cache
 from app.services.otp_service import OtpService
 from app.services.slug import unique_business_slug
+from app.services.working_hours import hours_summary, normalize_working_hours
 
 admin_router = APIRouter(prefix="/admin", tags=["admin"])
 dev_router = APIRouter(prefix="/admin/dev", tags=["admin-dev"])
@@ -135,6 +136,8 @@ def _admin_business_payload(business, owner: User | None = None) -> dict:
         "is_verified": business.is_verified,
         "is_license_verified": business.is_license_verified,
         "is_24h": business.is_24h,
+        "working_hours": business.working_hours,
+        "hours_summary": hours_summary(business.working_hours),
         "short_description": business.short_description,
         "description": business.description,
         "address": business.address,
@@ -357,6 +360,12 @@ async def create_admin_business(
 
     images, profile_image_url = _resolve_business_images(payload)
     tags = _clean_tags(payload.get("tags"), max_tags=None)
+    working_hours = None
+    if payload.get("working_hours") is not None:
+        try:
+            working_hours = normalize_working_hours(payload["working_hours"])
+        except ValueError as exc:
+            raise AppError("validation_error", str(exc), 422)
 
     status_value = payload.get("status") or BusinessStatus.PENDING.value
     if status_value not in [item.value for item in BusinessStatus]:
@@ -377,6 +386,7 @@ async def create_admin_business(
         geo_lng=geo_lng,
         instagram=instagram,
         is_24h=bool(payload.get("is_24h", False)),
+        working_hours=working_hours,
         is_verified=bool(payload.get("is_verified", False)),
         is_license_verified=bool(payload.get("is_license_verified", False)),
         profile_image_url=profile_image_url,
@@ -659,6 +669,14 @@ async def update_admin_business(
     business.profile_image_url = profile_image_url
     if "avatar_url" in payload:
         business.avatar_url = _clean_image_url(payload.get("avatar_url"))
+    if "working_hours" in payload:
+        if payload.get("working_hours") is None:
+            business.working_hours = None
+        else:
+            try:
+                business.working_hours = normalize_working_hours(payload["working_hours"])
+            except ValueError as exc:
+                raise AppError("validation_error", str(exc), 422)
     tags = _clean_tags(payload.get("tags"), max_tags=None) if "tags" in payload else None
 
     if "rejection_reason" in payload:

@@ -1,12 +1,14 @@
 import type { Category, Coordinates, Subcategory } from "@/types";
 
+import type { HoursState } from "../hours/hours";
+
 /** A gallery item while it is being edited in the wizard. */
 export interface WizardPhoto {
   url: string;
   isMain: boolean;
 }
 
-/** Shared state for the five-step "add business" wizard. */
+/** Shared state for the six-step "add business" wizard. */
 export interface WizardData {
   title: string;
   description: string;
@@ -25,11 +27,13 @@ export interface WizardData {
   licenseImage: string;
   standardTags: string[];
   customTags: string[];
+  workingHours: HoursState;
 }
 
 export const STEP_LABELS = [
   "کسب‌وکار",
   "راه ارتباطی و آدرس",
+  "ساعات کاری",
   "اطلاعات تکمیلی",
   "خدمات",
   "پیش‌نمایش نهایی",
@@ -95,7 +99,7 @@ export function validateStep(step: number, data: WizardData, acceptedRules: bool
   if (step === 1 && data.address.trim().length < 5) {
     return "آدرس کسب‌وکار را وارد کنید.";
   }
-  if (step === 2) {
+  if (step === 3) {
     if (data.intro.length > MAX_INTRO) return `معرفی کوتاه حداکثر ${MAX_INTRO} نویسه است.`;
     if (data.shopPhone.trim() && !IRAN_PHONE.test(data.shopPhone.trim())) {
       return "شماره تماس فروشگاه باید ۱۱ رقم و با ۰ شروع شود.";
@@ -107,7 +111,7 @@ export function validateStep(step: number, data: WizardData, acceptedRules: bool
       return "تصویر پروانه کسب را بارگذاری کنید.";
     }
   }
-  if (step === 4 && !acceptedRules) {
+  if (step === 5 && !acceptedRules) {
     return "برای ثبت، پذیرش قوانین نومکس الزامی است.";
   }
   return null;

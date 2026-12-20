@@ -222,6 +222,11 @@ const MESSAGES: Record<string, string> = {
   too_many_keywords: "تعداد کلمه‌های کلیدی از حد مجاز (۵ مورد) بیشتر است.",
   keyword_too_long: "طول یکی از کلمه‌های کلیدی بیش از حد مجاز است.",
   invalid_schema_type: "نوع داده ساختاریافته انتخاب‌شده معتبر نیست.",
+  invalid_working_hours: "ساعت کاری ارسال‌شده معتبر نیست.",
+  invalid_mode: "نوع برنامه ساعات کاری معتبر نیست.",
+  invalid_days: "فهرست روزهای ساعات کاری معتبر نیست.",
+  invalid_time: "ساعت واردشده باید به شکل HH:MM باشد.",
+  business_hours_not_found: "برای این کسب‌وکار ساعت کاری ثبت نشده است.",
 };
 
 export function errorMessage(error: unknown): string {

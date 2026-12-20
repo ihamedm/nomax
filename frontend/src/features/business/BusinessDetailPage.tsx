@@ -12,6 +12,7 @@ import { useToast } from "@/components/ui/toast";
 import { api, errorMessage } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { DEFAULT_DESCRIPTION, absoluteUrl, useSeo } from "@/lib/seo";
+import { BusinessHoursDisplay } from "@/features/business/hours/BusinessHoursDisplay";
 import { fa, formatPhone, formatRating } from "@/lib/format";
 import { formatJalali, formatJalaliDateTime, formatRelative } from "@/lib/jalali";
 import { useApi } from "@/lib/query";
@@ -176,6 +177,52 @@ function maskPhone(phone: string) {
 
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
+const SCHEMA_DAY_NAMES: Record<string, string> = {
+  saturday: "Saturday",
+  sunday: "Sunday",
+  monday: "Monday",
+  tuesday: "Tuesday",
+  wednesday: "Wednesday",
+  thursday: "Thursday",
+  friday: "Friday",
+};
+
+function openingHoursSchema(business: BusinessDetail) {
+  if (business.is_24h) {
+    return [
+      {
+        "@type": "OpeningHoursSpecification",
+        dayOfWeek: WEEKDAYS,
+        opens: "00:00",
+        closes: "23:59",
+      },
+    ];
+  }
+  const days = business.working_hours?.days;
+  if (!days?.length) return undefined;
+  const specs: Array<Record<string, string>> = [];
+  for (const day of days) {
+    if (day.isClosed) continue;
+    const periods =
+      day.scheduleType === "split"
+        ? [
+            { open: day.morningOpen, close: day.morningClose },
+            { open: day.afternoonOpen, close: day.afternoonClose },
+          ]
+        : [{ open: day.openTime, close: day.closeTime }];
+    for (const period of periods) {
+      if (!period.open || !period.close) continue;
+      specs.push({
+        "@type": "OpeningHoursSpecification",
+        dayOfWeek: SCHEMA_DAY_NAMES[day.day] ?? day.day,
+        opens: period.open,
+        closes: period.close,
+      });
+    }
+  }
+  return specs.length ? specs : undefined;
+}
+
 function instagramUrl(value: string) {
   return value.startsWith("http") ? value : `https://instagram.com/${value.replace(/^@/, "")}`;
 }
@@ -223,16 +270,7 @@ function businessSchema(business: BusinessDetail) {
       ? { "@type": "GeoCoordinates", latitude: business.geo.lat, longitude: business.geo.lng }
       : undefined,
     sameAs: business.instagram ? [instagramUrl(business.instagram)] : undefined,
-    openingHoursSpecification: business.is_24h
-      ? [
-          {
-            "@type": "OpeningHoursSpecification",
-            dayOfWeek: WEEKDAYS,
-            opens: "00:00",
-            closes: "23:59",
-          },
-        ]
-      : undefined,
+    openingHoursSpecification: openingHoursSchema(business),
     aggregateRating:
       business.rating_count > 0
         ? {
@@ -337,6 +375,7 @@ export function BusinessDetailPage() {
   const setNavigationApp = useNavigationApp((state) => state.setApp);
   const reviewsRef = useRef<HTMLElement | null>(null);
   const [loginPrompt, setLoginPrompt] = useState<LoginPrompt | null>(null);
+  const [mapUnlocked, setMapUnlocked] = useState(false);
   const reviewIntentHandled = useRef(false);
 
   const saveMutation = useMutation({
@@ -892,6 +931,11 @@ export function BusinessDetailPage() {
               ))}
           </section>
 
+          <BusinessHoursDisplay
+            workingHours={business.working_hours}
+            summary={business.hours_summary}
+          />
+
           {business.owner && (
             <section className="rounded-2xl border border-slate-200 bg-white p-3.5">
               <div className="flex items-center gap-3">
@@ -987,12 +1031,27 @@ export function BusinessDetailPage() {
           {business.geo && (
             <section className="space-y-2">
               <h2 className="text-sm font-bold text-slate-900">موقعیت روی نقشه</h2>
-              <NeshanMap
-                center={business.geo}
-                markers={mapMarkers}
-                zoom={17}
-                className="h-56"
-              />
+              <div className="relative">
+                <NeshanMap
+                  center={business.geo}
+                  markers={mapMarkers}
+                  zoom={17}
+                  className="h-56"
+                />
+                {/* Overlay keeps page scroll from panning the map until the user opts in. */}
+                {!mapUnlocked && (
+                  <button
+                    type="button"
+                    onClick={() => setMapUnlocked(true)}
+                    aria-label="فعال‌سازی نقشه برای جابه‌جایی"
+                    className="absolute inset-0 z-10 flex items-end justify-center rounded-2xl p-3"
+                  >
+                    <span className="rounded-full bg-slate-900/75 px-3 py-1.5 text-[11px] font-bold text-white shadow-sm backdrop-blur">
+                      برای جابه‌جایی نقشه لمس کنید
+                    </span>
+                  </button>
+                )}
+              </div>
             </section>
           )}
 

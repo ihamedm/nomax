@@ -1,3 +1,5 @@
+import type { WorkingHours } from "@/features/business/hours/hours";
+
 export type Role = "customer" | "owner" | "goldsmith" | "admin" | "superadmin";
 
 export interface User {
@@ -103,6 +105,10 @@ export interface BusinessListItem {
   like_count: number;
   view_count?: number;
   is_24h: boolean;
+  has_hours?: boolean;
+  hours_summary?: string;
+  is_open_now?: boolean;
+  working_hours?: WorkingHours | null;
   is_verified: boolean;
   is_license_verified: boolean;
   status?: BusinessStatus;

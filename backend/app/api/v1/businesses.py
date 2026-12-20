@@ -47,6 +47,12 @@ from app.services.inapp_notifications import (
     notify_business_rejected,
 )
 from app.services.search_analytics import log_search
+from app.services.working_hours import (
+    has_working_hours,
+    hours_summary,
+    is_open_now,
+    normalize_working_hours,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -175,8 +181,62 @@ def _with_hidden_standard_tags(
     return names + [name for name in hidden if name not in names]
 
 
+def _parse_working_hours(value) -> dict | None:
+    if value is None:
+        return None
+    try:
+        return normalize_working_hours(value)
+    except ValueError as exc:
+        raise AppError("validation_error", str(exc), 422)
+
+
+def _hours_payload(business: Business) -> dict:
+    working_hours = business.working_hours
+    has_hours = has_working_hours(working_hours)
+    return {
+        "has_hours": has_hours,
+        "working_hours": working_hours if has_hours else None,
+        "hours_summary": hours_summary(working_hours) if has_hours else "",
+        "is_open_now": is_open_now(working_hours) if has_hours else False,
+    }
+
+
+def _record_business_changes(
+    business: Business, changes: dict, *, was_reviewed: bool, user: User
+) -> None:
+    if changes:
+        if was_reviewed:
+            business.pending_changes = {
+                field: {"from": before, "to": after}
+                for field, (before, after) in changes.items()
+            }
+        elif business.pending_changes is not None:
+            # Another edit before approval: keep the original "from" values.
+            merged = {
+                field: dict(entry) for field, entry in business.pending_changes.items()
+            }
+            for field, (before, after) in changes.items():
+                entry = merged.get(field)
+                if entry is not None and entry.get("from") == after:
+                    merged.pop(field)
+                    continue
+                if entry is None:
+                    entry = {"from": before}
+                    merged[field] = entry
+                entry["to"] = after
+            business.pending_changes = merged or None
+
+    if changes or (
+        business.status == BusinessStatus.REJECTED and user.id == business.owner_id
+    ):
+        # Any owner edit on a rejected business is a resubmission for review.
+        business.status = BusinessStatus.PENDING
+        business.rejection_reason = None
+
+
 def _business_payload(hit: BusinessHit, *, detail: bool = False) -> dict:
     business = hit.business
+    hours = _hours_payload(business)
     payload = {
         "id": str(business.id),
         "slug": business.slug,
@@ -201,6 +261,9 @@ def _business_payload(hit: BusinessHit, *, detail: bool = False) -> dict:
         "like_count": business.like_count or 0,
         "view_count": business.view_count or 0,
         "is_24h": business.is_24h,
+        "has_hours": hours["has_hours"],
+        "hours_summary": hours["hours_summary"],
+        "is_open_now": hours["is_open_now"],
         "is_verified": business.is_verified,
         "is_license_verified": business.is_license_verified,
         "status": (
@@ -217,6 +280,7 @@ def _business_payload(hit: BusinessHit, *, detail: bool = False) -> dict:
             {
                 "description": business.description,
                 "instagram": business.instagram,
+                "working_hours": hours["working_hours"],
                 "reviews": [],
             }
         )
@@ -593,6 +657,7 @@ async def create_business(
     images, profile_image_url = _resolve_business_images(payload)
 
     tags = _clean_tags(payload.get("tags"))
+    working_hours = _parse_working_hours(payload.get("working_hours"))
 
     slug = await unique_business_slug(session, name)
 
@@ -610,6 +675,7 @@ async def create_business(
         geo_lng=geo_lng,
         instagram=instagram,
         is_24h=bool(payload.get("is_24h", False)),
+        working_hours=working_hours,
         profile_image_url=profile_image_url,
         avatar_url=_clean_image_url(payload.get("avatar_url")),
         subcategories=subcategories,
@@ -1054,6 +1120,11 @@ async def update_business(
         if "avatar_url" in payload
         else business.avatar_url
     )
+    working_hours = (
+        _parse_working_hours(payload.get("working_hours"))
+        if "working_hours" in payload
+        else business.working_hours
+    )
 
     # Every changed field sends the business back to moderation, not just
     # name/address/category. ``changes`` maps field -> (before, after) and is
@@ -1080,6 +1151,7 @@ async def update_business(
         ("geo", current_geo, next_geo),
         ("instagram", business.instagram, instagram),
         ("is_24h", business.is_24h, is_24h),
+        ("working_hours", business.working_hours, working_hours),
         ("profile_image_url", business.profile_image_url, profile_image_url),
         ("avatar_url", business.avatar_url, avatar_url),
         ("category_id", current_category_name, category.name),
@@ -1140,6 +1212,7 @@ async def update_business(
     business.short_description = short_description
     business.description = description
     business.is_24h = is_24h
+    business.working_hours = working_hours
 
     if images_changed:
         await _replace_business_images(session, business.id, gallery_images)
@@ -1152,34 +1225,7 @@ async def update_business(
             standard_names=_standard_tag_names(selected_subcategories),
         )
 
-    if changes:
-        if was_reviewed:
-            business.pending_changes = {
-                field: {"from": before, "to": after}
-                for field, (before, after) in changes.items()
-            }
-        elif business.pending_changes is not None:
-            # Another edit before approval: keep the original "from" values.
-            merged = {
-                field: dict(entry) for field, entry in business.pending_changes.items()
-            }
-            for field, (before, after) in changes.items():
-                entry = merged.get(field)
-                if entry is not None and entry.get("from") == after:
-                    merged.pop(field)
-                    continue
-                if entry is None:
-                    entry = {"from": before}
-                    merged[field] = entry
-                entry["to"] = after
-            business.pending_changes = merged or None
-
-    if changes or (
-        business.status == BusinessStatus.REJECTED and user.id == business.owner_id
-    ):
-        # Any owner edit on a rejected business is a resubmission for review.
-        business.status = BusinessStatus.PENDING
-        business.rejection_reason = None
+    _record_business_changes(business, changes, was_reviewed=was_reviewed, user=user)
 
     # Explicit so gallery-only edits also move the public "last updated" time.
     business.updated_at = datetime.now(timezone.utc)
@@ -1377,6 +1423,71 @@ async def my_business(
     payload["images"] = await _business_images_payload(session, business)
     payload["max_images"] = settings.MAX_BUSINESS_IMAGES
     return {"data": payload}
+
+
+async def _owned_business(session: AsyncSession, user: User, business_id: str) -> Business:
+    try:
+        bid = uuid.UUID(business_id)
+    except ValueError:
+        raise AppError("validation_error", "invalid_id", 422)
+    business = await session.get(Business, bid)
+    if business is None or business.deleted_at is not None or business.owner_id != user.id:
+        raise AppError("not_found", "business_not_found", 404)
+    return business
+
+
+async def _save_owner_hours(
+    session: AsyncSession,
+    user: User,
+    business: Business,
+    working_hours: dict | None,
+) -> dict:
+    was_approved = business.status == BusinessStatus.APPROVED
+    was_reviewed = business.status in (BusinessStatus.APPROVED, BusinessStatus.REJECTED)
+    changes = {}
+    if business.working_hours != working_hours:
+        changes["working_hours"] = (business.working_hours, working_hours)
+    business.working_hours = working_hours
+    _record_business_changes(business, changes, was_reviewed=was_reviewed, user=user)
+    if changes:
+        business.updated_at = datetime.now(timezone.utc)
+        if was_approved:
+            await map_cache.enqueue_refresh(session)
+    await session.commit()
+    await session.refresh(business)
+    return _hours_payload(business)
+
+
+@me_router.get("/me/businesses/{business_id}/hours")
+async def my_business_hours(
+    business_id: str,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    business = await _owned_business(session, user, business_id)
+    return {"data": _hours_payload(business)}
+
+
+@me_router.put("/me/businesses/{business_id}/hours")
+async def update_my_business_hours(
+    business_id: str,
+    payload: dict,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    business = await _owned_business(session, user, business_id)
+    working_hours = _parse_working_hours(payload)
+    return {"data": await _save_owner_hours(session, user, business, working_hours)}
+
+
+@me_router.delete("/me/businesses/{business_id}/hours")
+async def delete_my_business_hours(
+    business_id: str,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    business = await _owned_business(session, user, business_id)
+    return {"data": await _save_owner_hours(session, user, business, None)}
 
 
 @router.post("/{business_id}/license")
@@ -1757,6 +1868,30 @@ async def business_qr(business_id: str, session: AsyncSession = Depends(get_db))
 def _mask_phone(phone: str) -> str:
     """Hide the last digits of an owner phone from anonymous visitors."""
     return f"{phone[:-4]}****" if len(phone) > 4 else "****"
+
+
+@router.get("/{slug}/hours")
+async def get_business_hours(
+    slug: str,
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    statement = (
+        sa.select(Business)
+        .join(Category, Business.category_id == Category.id)
+        .where(
+            Business.slug == slug,
+            Business.deleted_at.is_(None),
+            Business.status == BusinessStatus.APPROVED,
+            Category.deleted_at.is_(None),
+        )
+    )
+    business = (await session.execute(statement)).scalars().first()
+    if business is None:
+        raise AppError("not_found", "business_not_found", 404, {"slug": slug})
+    if not has_working_hours(business.working_hours):
+        raise AppError("not_found", "business_hours_not_found", 404)
+    data = {**business.working_hours, "isOpenNow": is_open_now(business.working_hours)}
+    return {"data": data}
 
 
 @router.get("/{slug}")

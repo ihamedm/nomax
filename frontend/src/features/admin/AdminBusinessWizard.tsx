@@ -16,6 +16,14 @@ import type { Category, Coordinates, Subcategory } from "@/types";
 import { CategoryPickerSheet } from "@/features/business/create/CategoryPickerSheet";
 import { MapPickerSheet } from "@/features/business/create/MapPickerSheet";
 import { MAX_PHOTOS, visibleStandardTags } from "@/features/business/create/types";
+import { BusinessHoursFields } from "@/features/business/hours/BusinessHoursFields";
+import {
+  buildWorkingHoursPayload,
+  parseWorkingHours,
+  summarizeHoursState,
+  type HoursState,
+  type WorkingHours,
+} from "@/features/business/hours/hours";
 
 import { AdminModal } from "./AdminModal";
 
@@ -44,6 +52,7 @@ export interface AdminBusinessDetail {
   is_verified: boolean;
   is_license_verified: boolean;
   is_24h: boolean;
+  working_hours?: WorkingHours | null;
   short_description: string;
   description?: string | null;
   address: string;
@@ -86,12 +95,14 @@ interface WizardState {
   is_license_verified: boolean;
   status: BusinessStatus;
   rejection_reason: string;
+  workingHours: HoursState;
 }
 
 const STEPS = [
   "مالک کسب‌وکار",
   "اطلاعات کسب‌وکار",
   "راه ارتباطی و آدرس",
+  "ساعات کاری",
   "تصاویر و خدمات",
   "وضعیت و تأیید",
 ] as const;
@@ -148,6 +159,7 @@ function initialState(business: AdminBusinessDetail | null): WizardState {
     is_license_verified: business?.is_license_verified ?? false,
     status: business?.status ?? "pending",
     rejection_reason: business?.rejection_reason ?? "",
+    workingHours: parseWorkingHours(business?.working_hours),
   };
 }
 
@@ -190,6 +202,7 @@ export function AdminBusinessWizard({
   const [editOwnerOpen, setEditOwnerOpen] = useState(false);
   const [editOwner, setEditOwner] = useState({ full_name: "" });
   const [savingOwner, setSavingOwner] = useState(false);
+  const [hoursDirty, setHoursDirty] = useState(false);
   const [ownerQuery, setOwnerQuery] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
   const avatarFileRef = useRef<HTMLInputElement | null>(null);
@@ -238,7 +251,7 @@ export function AdminBusinessWizard({
         return "تلفن کسب‌وکار باید ۱۱ رقم و با ۰ شروع شود.";
       }
     }
-    if (current === 4 && state.status === "rejected" && !state.rejection_reason.trim()) {
+    if (current === 5 && state.status === "rejected" && !state.rejection_reason.trim()) {
       return "دلیل رد کسب‌وکار را وارد کنید.";
     }
     return null;
@@ -273,6 +286,9 @@ export function AdminBusinessWizard({
       geo_lng: state.geo?.lng ?? null,
       instagram: state.instagram.trim() || null,
       is_24h: state.is_24h,
+      ...(!isEdit || hoursDirty
+        ? { working_hours: buildWorkingHoursPayload(state.workingHours) }
+        : {}),
       is_verified: state.is_verified,
       is_license_verified: state.is_license_verified,
       avatar_url: state.avatar_url || null,
@@ -760,6 +776,26 @@ export function AdminBusinessWizard({
         )}
 
         {step === 3 && (
+          <section className="space-y-3">
+            <p className="text-xs leading-6 text-slate-500">
+              ساعت‌های فعالیت کسب‌وکار را مشخص کنید؛ می‌توانید هر روز را جداگانه یا همه روزها را
+              یکسان تنظیم کنید.
+            </p>
+            <BusinessHoursFields
+              value={state.workingHours}
+              onChange={(updater) => {
+                setHoursDirty(true);
+                setState((current) => ({
+                  ...current,
+                  workingHours: updater(current.workingHours),
+                }));
+                setError(null);
+              }}
+            />
+          </section>
+        )}
+
+        {step === 4 && (
           <section className="space-y-4">
             <div className="rounded-xl border border-slate-200 bg-white p-3">
               <div className="flex items-center justify-between gap-3">
@@ -968,7 +1004,7 @@ export function AdminBusinessWizard({
           </section>
         )}
 
-        {step === 4 && (
+        {step === 5 && (
           <section className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="وضعیت انتشار">
@@ -1028,6 +1064,7 @@ export function AdminBusinessWizard({
                   ))}
               </p>
               <p>آدرس: {state.address || "—"}</p>
+              <p>ساعات کاری: {summarizeHoursState(state.workingHours) || "ثبت نشده"}</p>
               <p>
                 تصاویر: {state.photos.length} — برچسب‌ها: {state.tags.length}
               </p>

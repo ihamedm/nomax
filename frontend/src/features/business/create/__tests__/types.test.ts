@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { createDefaultHoursState } from "../../hours/hours";
 import { instagramId, validateStep, visibleStandardTags, type WizardData } from "../types";
 
 describe("instagramId", () => {
@@ -42,7 +43,7 @@ describe("visibleStandardTags", () => {
   });
 });
 
-describe("validateStep step 2", () => {
+describe("validateStep step 3", () => {
   const base: WizardData = {
     title: "کافه نومکس",
     description: "توضیح کافی برای این کسب‌وکار",
@@ -61,21 +62,22 @@ describe("validateStep step 2", () => {
     licenseImage: "",
     standardTags: [],
     customTags: [],
+    workingHours: createDefaultHoursState(),
   };
 
   it("requires both license fields when the license is checked", () => {
-    expect(validateStep(2, { ...base, licenseEnabled: true }, false)).toMatch(/شناسه پروانه/);
+    expect(validateStep(3, { ...base, licenseEnabled: true }, false)).toMatch(/شناسه پروانه/);
     expect(
-      validateStep(2, { ...base, licenseEnabled: true, licenseNumber: "123" }, false),
+      validateStep(3, { ...base, licenseEnabled: true, licenseNumber: "123" }, false),
     ).toMatch(/تصویر پروانه/);
     expect(
-      validateStep(2, {
+      validateStep(3, {
         ...base,
         licenseEnabled: true,
         licenseNumber: "123",
         licenseImage: "https://example.com/a.jpg",
       }, false),
     ).toBeNull();
-    expect(validateStep(2, base, false)).toBeNull();
+    expect(validateStep(3, base, false)).toBeNull();
   });
 });

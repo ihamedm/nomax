@@ -23,6 +23,12 @@ import { CategoryPickerSheet } from "./create/CategoryPickerSheet";
 import { MapPickerSheet } from "./create/MapPickerSheet";
 import { RulesSheet } from "./create/RulesSheet";
 import { useCategorySuggestion } from "./create/useCategorySuggestion";
+import { BusinessHoursFields } from "./hours/BusinessHoursFields";
+import {
+  buildWorkingHoursPayload,
+  createDefaultHoursState,
+  summarizeHoursState,
+} from "./hours/hours";
 import {
   MAX_CUSTOM_TAGS,
   MAX_INTRO,
@@ -57,6 +63,7 @@ const EMPTY: WizardData = {
   licenseImage: "",
   standardTags: [],
   customTags: [],
+  workingHours: createDefaultHoursState(),
 };
 
 function FieldLabel({
@@ -216,7 +223,9 @@ export default function CreateBusinessPage({
   const isEdit = mode === "edit";
 
   const [step, setStep] = useState(0);
-  const [data, setData] = useState<WizardData>(initialData ?? EMPTY);
+  const [data, setData] = useState<WizardData>(() =>
+    initialData ?? { ...EMPTY, workingHours: createDefaultHoursState() },
+  );
   const [acceptedRules, setAcceptedRules] = useState(isEdit);
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [categoryTouched, setCategoryTouched] = useState(false);
@@ -347,6 +356,13 @@ export default function CreateBusinessPage({
     try {
       const tags = Array.from(new Set([...data.standardTags, ...data.customTags]));
       const mainImage = mainPhotoUrl(data.photos) || null;
+      const hoursPayload = buildWorkingHoursPayload(data.workingHours);
+      // Don't invent a default schedule for a business that never had one.
+      const hoursChanged =
+        !isEdit ||
+        !initialData ||
+        JSON.stringify(hoursPayload) !==
+          JSON.stringify(buildWorkingHoursPayload(initialData.workingHours));
       const saved = await api<BusinessListItem>(isEdit ? `/businesses/${businessId}` : "/businesses", {
         method: isEdit ? "PATCH" : "POST",
         body: JSON.stringify({
@@ -361,6 +377,7 @@ export default function CreateBusinessPage({
           geo_lng: data.geo?.lng ?? null,
           instagram: instagramId(data.instagram) || null,
           is_24h: data.is24h,
+          ...(hoursChanged ? { working_hours: hoursPayload } : {}),
           profile_image_url: mainImage,
           avatar_url: data.avatar || null,
           images: data.photos.map((photo, index) => ({
@@ -693,6 +710,21 @@ export default function CreateBusinessPage({
 
       {step === 2 && (
         <section className="space-y-4">
+          <p className="text-xs leading-6 text-slate-500">
+            ساعت‌های فعالیت کسب‌وکار را مشخص کنید؛ می‌توانید هر روز را جداگانه یا همه روزها را یکسان
+            تنظیم کنید.
+          </p>
+          <BusinessHoursFields
+            value={data.workingHours}
+            onChange={(updater) =>
+              setData((current) => ({ ...current, workingHours: updater(current.workingHours) }))
+            }
+          />
+        </section>
+      )}
+
+      {step === 3 && (
+        <section className="space-y-4">
           <div className="rounded-2xl border border-slate-200 bg-white p-4">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -960,7 +992,7 @@ export default function CreateBusinessPage({
         </section>
       )}
 
-      {step === 3 && (
+      {step === 4 && (
         <section className="space-y-4">
           <p className="text-xs leading-6 text-slate-500">
             خدماتی که ارائه می‌دهید را انتخاب کنید. برچسب‌های پیشنهادی را می‌توانید حذف کنید.
@@ -1062,7 +1094,7 @@ export default function CreateBusinessPage({
         </section>
       )}
 
-      {step === 4 && (
+      {step === 5 && (
         <section className="space-y-4">
           <div className="rounded-2xl border border-slate-200 bg-white p-4">
             <div className="mb-1 flex items-center justify-between">
@@ -1103,8 +1135,20 @@ export default function CreateBusinessPage({
 
           <div className="rounded-2xl border border-slate-200 bg-white p-4">
             <div className="mb-1 flex items-center justify-between">
-              <h2 className="text-xs font-black text-slate-900">اطلاعات تکمیلی</h2>
+              <h2 className="text-xs font-black text-slate-900">ساعات کاری</h2>
               <button type="button" onClick={() => setStep(2)} className="text-[11px] text-brand-600">
+                ویرایش
+              </button>
+            </div>
+            <PreviewRow label="ساعات کاری">
+              {toFa(summarizeHoursState(data.workingHours)) || "ثبت نشده"}
+            </PreviewRow>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-4">
+            <div className="mb-1 flex items-center justify-between">
+              <h2 className="text-xs font-black text-slate-900">اطلاعات تکمیلی</h2>
+              <button type="button" onClick={() => setStep(3)} className="text-[11px] text-brand-600">
                 ویرایش
               </button>
             </div>
@@ -1157,7 +1201,7 @@ export default function CreateBusinessPage({
           <div className="rounded-2xl border border-slate-200 bg-white p-4">
             <div className="mb-2 flex items-center justify-between">
               <h2 className="text-xs font-black text-slate-900">خدمات</h2>
-              <button type="button" onClick={() => setStep(3)} className="text-[11px] text-brand-600">
+              <button type="button" onClick={() => setStep(4)} className="text-[11px] text-brand-600">
                 ویرایش
               </button>
             </div>

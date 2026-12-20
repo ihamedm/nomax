@@ -15,6 +15,7 @@ import { MeLayout } from "@/features/me/MeLayout";
 import MeHomePage from "@/features/me/MeHomePage";
 import MeBusinessesPage from "@/features/me/MeBusinessesPage";
 import MeBusinessEditPage from "@/features/me/MeBusinessEditPage";
+import MeBusinessHoursPage from "@/features/me/MeBusinessHoursPage";
 import MeNotificationsPage from "@/features/me/MeNotificationsPage";
 import MeReviewsPage from "@/features/me/MeReviewsPage";
 import MeAnalyticsPage from "@/features/me/MeAnalyticsPage";
@@ -167,6 +168,7 @@ export function App() {
           <Route path="/me" element={<MeLayout />}>
             <Route index element={<MeHomePage />} />
             <Route path="businesses" element={<MeBusinessesPage />} />
+            <Route path="businesses/:id/hours" element={<MeBusinessHoursPage />} />
             <Route path="notifications" element={<MeNotificationsPage />} />
             <Route path="reviews" element={<MeReviewsPage />} />
             <Route path="analytics" element={<MeAnalyticsPage />} />

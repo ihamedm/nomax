@@ -72,6 +72,15 @@ function ChartIcon({ className }: { className?: string }) {
   );
 }
 
+function ClockIcon({ className }: { className?: string }) {
+  return (
+    <Icon className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </Icon>
+  );
+}
+
 function StarIcon({ className }: { className?: string }) {
   return (
     <Icon className={className}>
@@ -214,6 +223,8 @@ export default function MeHomePage() {
   const newIncoming = incoming.data?.counts.new ?? 0;
   const canCreate = businesses.data?.can_create ?? true;
   const showBusinessTools = businessCount === null || businessCount > 0;
+  const singleBusinessId =
+    businesses.data?.items.length === 1 ? businesses.data.items[0].id : null;
 
   async function handleLogout() {
     await logout();
@@ -306,6 +317,18 @@ export default function MeHomePage() {
                     : undefined
                 }
               />
+              {hasBusiness && (
+                <DashboardRow
+                  to={
+                    singleBusinessId
+                      ? `/me/businesses/${singleBusinessId}/hours`
+                      : "/me/businesses"
+                  }
+                  title="ساعات کاری"
+                  description="تنظیم روزها و ساعت‌های باز بودن کسب‌وکار"
+                  icon={<ClockIcon className="h-[18px] w-[18px]" />}
+                />
+              )}
               {hasBusiness && (
                 <DashboardRow
                   to="/me/customers"

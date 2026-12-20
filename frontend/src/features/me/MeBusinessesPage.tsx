@@ -88,6 +88,9 @@ export default function MeBusinessesPage() {
                 ⭐ {formatRating(business.rating_avg)} ({business.rating_count} نظر)
               </span>
               <div className="flex items-center gap-3">
+                <Link to={`/me/businesses/${business.id}/hours`} className="text-brand-600">
+                  ساعات کاری
+                </Link>
                 <Link to={`/businesses/${business.id}/edit`} className="text-brand-600">
                   {status === "rejected" ? "اصلاح و ارسال دوباره" : "ویرایش"}
                 </Link>
