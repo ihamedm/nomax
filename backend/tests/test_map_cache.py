@@ -174,7 +174,9 @@ async def test_rejected_and_deleted_businesses_never_reach_the_map(
 
 
 @pytest.mark.asyncio
-async def test_admin_can_view_rebuild_and_flush_cache(client, db_session, create_user, fake_redis):
+async def test_admin_can_view_rebuild_and_flush_cache(
+    client, db_session, create_user, fake_redis, monkeypatch
+):
     admin = await create_user(
         "9132000004", UserRole.ADMIN, permissions=["admin.settings.manage"]
     )
@@ -185,6 +187,18 @@ async def test_admin_can_view_rebuild_and_flush_cache(client, db_session, create
         db_session, owner, category, subcategory,
         slug="cache-biz", name="کش", lat=BEHBAHAN["lat"], lng=BEHBAHAN["lng"],
     )
+
+    async def fake_weather():
+        return {
+            "temperature": 30.0,
+            "humidity": 40.0,
+            "wind": 5.0,
+            "code": 0,
+            "max": 35.0,
+            "min": 22.0,
+        }
+
+    monkeypatch.setattr("app.services.weather._fetch", fake_weather)
 
     forbidden = await client.get("/api/v1/admin/cache", headers=auth(customer))
     assert forbidden.status_code == 403
@@ -201,6 +215,9 @@ async def test_admin_can_view_rebuild_and_flush_cache(client, db_session, create
     assert data["map"]["mode"] == "client-clusters"
     assert data["catalog"]["ready"] is True
     assert data["catalog"]["categories"] >= 1
+    assert data["weather"]["ready"] is True
+    assert data["weather"]["temperature"] == 30.0
+    assert data["posts"]["ready"] is False
 
     # The catalog endpoints now read from the cache.
     categories = await client.get("/api/v1/categories")
@@ -213,6 +230,7 @@ async def test_admin_can_view_rebuild_and_flush_cache(client, db_session, create
     assert flushed.status_code == 200
     assert flushed.json()["data"]["map"]["ready"] is False
     assert flushed.json()["data"]["catalog"]["ready"] is False
+    assert flushed.json()["data"]["weather"]["ready"] is False
     assert await fake_redis.get(map_cache.SNAPSHOT_KEY) is None
     assert await fake_redis.get("map:v3:points") is None
 

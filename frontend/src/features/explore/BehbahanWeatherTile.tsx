@@ -7,7 +7,6 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { fa } from "@/lib/format";
 
-const BEHBAHAN = { lat: 30.5959, lon: 50.2417 };
 const FORECAST_CACHE_KEY = "nomax:weather:behbahan";
 const AIR_CACHE_KEY = "nomax:air:behbahan";
 
@@ -301,20 +300,14 @@ function WeatherGlyph({ code, className }: { code: number; className?: string })
 }
 
 async function loadForecast(): Promise<Forecast> {
-  const response = await fetch(
-    `https://api.open-meteo.com/v1/forecast?latitude=${BEHBAHAN.lat}&longitude=${BEHBAHAN.lon}` +
-      "&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code" +
-      "&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%2FTehran&forecast_days=1",
-  );
-  if (!response.ok) throw new Error("weather_unavailable");
-  const forecast = await response.json();
+  const forecast = await api<Forecast>("/weather/behbahan");
   return {
-    temperature: forecast.current.temperature_2m,
-    humidity: forecast.current.relative_humidity_2m,
-    wind: forecast.current.wind_speed_10m,
-    code: forecast.current.weather_code,
-    max: forecast.daily.temperature_2m_max[0],
-    min: forecast.daily.temperature_2m_min[0],
+    temperature: forecast.temperature,
+    humidity: forecast.humidity,
+    wind: forecast.wind,
+    code: forecast.code,
+    max: forecast.max,
+    min: forecast.min,
   };
 }
 

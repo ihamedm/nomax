@@ -53,6 +53,35 @@ async def _create(client, admin, **overrides):
     return response.json()["data"]
 
 
+async def test_public_posts_list_is_cached_and_invalidated_on_admin_writes(
+    client, fake_redis, create_user
+):
+    admin = await _admin(create_user)
+    first_post = await _create(client, admin, title="خبر اول")
+
+    first = await client.get("/api/v1/posts")
+    assert first.status_code == 200
+    keys = [key for key in fake_redis.data if key.startswith("posts:list:v")]
+    assert len(keys) == 1
+    assert fake_redis.ttls[keys[0]] == 60
+
+    # Second read is served from the cached payload.
+    await client.patch(
+        f"/api/v1/admin/posts/{first_post['id']}",
+        json={"title": "عنوان تغییر یافته"},
+        headers=auth(admin),
+    )
+    second = await client.get("/api/v1/posts")
+    assert second.json()["data"]["items"][0]["title"] == "عنوان تغییر یافته"
+
+    newer = await _create(client, admin, title="خبر تازه")
+    third = await client.get("/api/v1/posts")
+    assert [item["id"] for item in third.json()["data"]["items"]] == [
+        newer["id"],
+        first_post["id"],
+    ]
+
+
 async def test_public_feed_filters_and_hides_drafts(client, db_session, create_user):
     admin = await _admin(create_user)
     news = await _create(client, admin, title="خبر منتشر شده")
@@ -316,6 +345,48 @@ async def test_card_size_defaults_to_one_by_one_and_is_editable(
         headers=auth(admin),
     )
     assert invalid.status_code == 422
+
+
+async def test_admin_posts_list_supports_search_status_date_and_pagination(
+    client, create_user
+):
+    admin = await _admin(create_user)
+    published = await _create(client, admin, title="خبر منتشر شده")
+    draft = await _create(client, admin, title="پیش‌نویس آزمایشی", is_published=False)
+
+    by_status = await client.get(
+        "/api/v1/admin/posts", params={"status": "draft"}, headers=auth(admin)
+    )
+    assert [item["id"] for item in by_status.json()["data"]["items"]] == [draft["id"]]
+
+    by_title = await client.get(
+        "/api/v1/admin/posts", params={"q": "منتشر"}, headers=auth(admin)
+    )
+    assert [item["id"] for item in by_title.json()["data"]["items"]] == [published["id"]]
+
+    by_date = await client.get(
+        "/api/v1/admin/posts",
+        params={"date_from": "2000-01-01", "date_to": "2100-01-01"},
+        headers=auth(admin),
+    )
+    assert {item["id"] for item in by_date.json()["data"]["items"]} == {
+        published["id"],
+        draft["id"],
+    }
+
+    old_date = await client.get(
+        "/api/v1/admin/posts",
+        params={"date_from": "2000-01-01", "date_to": "2000-01-02"},
+        headers=auth(admin),
+    )
+    assert old_date.json()["data"]["items"] == []
+
+    page = await client.get(
+        "/api/v1/admin/posts",
+        params={"page": 1, "per_page": 1},
+        headers=auth(admin),
+    )
+    assert page.json()["meta"] == {"page": 1, "per_page": 1, "total": 2, "pages": 2}
 
 
 async def test_post_admin_requires_the_post_permission(client, db_session, create_user):

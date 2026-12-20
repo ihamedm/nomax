@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,7 @@ import {
   PostSeoPanel,
   type PostSeoForm,
 } from "@/features/admin/PostSeoPanel";
-import { DataTable, type DataColumn } from "@/features/admin/data-table";
+import { DataTable, type DataColumn, type PageMeta } from "@/features/admin/data-table";
 import {
   POST_CARD_SIZES,
   POST_CARD_SIZE_HINT,
@@ -25,8 +25,8 @@ import {
 import { api, errorMessage, type ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { fa } from "@/lib/format";
-import { formatRelative } from "@/lib/jalali";
-import { useApi } from "@/lib/query";
+import { formatJalaliDateTime } from "@/lib/jalali";
+import { useApi, useApiWithMeta } from "@/lib/query";
 import { cleanBodyHtml, isHtmlBody, plainTextToHtml } from "@/lib/rich-text";
 import type { PostCardSize, PostCategory, PostItem, PostType } from "@/types";
 
@@ -77,14 +77,42 @@ const EMPTY: PostForm = {
 export default function AdminPostsPage() {
   const toast = useToast();
   const queryClient = useQueryClient();
-  const { data, isLoading, error } = useApi<{ items: PostItem[] }>(
-    ["admin", "posts"],
-    "/admin/posts?per_page=100",
+  const [params, setParams] = useSearchParams();
+
+  const qParam = params.get("q") ?? "";
+  const statusParam = params.get("status") ?? "";
+  const dateFrom = params.get("date_from") ?? "";
+  const dateTo = params.get("date_to") ?? "";
+  const page = Math.max(1, Number(params.get("page") ?? "1") || 1);
+  const [search, setSearch] = useState(qParam);
+
+  useEffect(() => setSearch(qParam), [qParam]);
+
+  const query = new URLSearchParams({ page: String(page), per_page: "20" });
+  if (qParam) query.set("q", qParam);
+  if (statusParam) query.set("status", statusParam);
+  if (dateFrom) query.set("date_from", dateFrom);
+  if (dateTo) query.set("date_to", dateTo);
+
+  const { data, isLoading, error } = useApiWithMeta<{ items: PostItem[] }, PageMeta>(
+    ["admin", "posts", qParam, statusParam, dateFrom, dateTo, page],
+    `/admin/posts?${query.toString()}`,
   );
+  const posts = data?.data.items ?? [];
+  const meta = data?.meta;
   const categoriesQuery = useApi<{ items: PostCategory[] }>(
     ["admin", "post-categories"],
     "/admin/posts/categories",
   );
+
+  function updateParams(patch: Record<string, string | null>) {
+    const next = new URLSearchParams(params);
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === null || value === "") next.delete(key);
+      else next.set(key, value);
+    }
+    setParams(next);
+  }
   const [mode, setMode] = useState<"create" | "edit" | null>(null);
   const [tab, setTab] = useState<"posts" | "categories" | "crawler">("posts");
   const [editing, setEditing] = useState<PostItem | null>(null);
@@ -254,6 +282,13 @@ export default function AdminPostsPage() {
       ),
     },
     {
+      key: "category",
+      header: "دسته‌بندی",
+      cell: (row) => (
+        <span className="text-xs text-slate-600">{row.category?.name ?? "—"}</span>
+      ),
+    },
+    {
       key: "status",
       header: "وضعیت",
       cell: (row) => (
@@ -279,10 +314,10 @@ export default function AdminPostsPage() {
     },
     {
       key: "date",
-      header: "تاریخ",
+      header: "تاریخ انتشار",
       cell: (row) => (
         <span className="text-xs text-slate-500">
-          {formatRelative(row.published_at ?? row.created_at)}
+          {formatJalaliDateTime(row.published_at ?? row.created_at)}
         </span>
       ),
     },
@@ -416,12 +451,67 @@ export default function AdminPostsPage() {
         <>
           <DataTable
             columns={columns}
-            rows={data?.items ?? []}
+            rows={posts}
             rowKey={(row) => row.id}
             loading={isLoading}
             error={error ? errorMessage(error) : null}
-            empty="پستی ثبت نشده است."
-            minWidthClassName="min-w-[960px]"
+            empty="پستی با این فیلترها پیدا نشد."
+            minWidthClassName="min-w-[1080px]"
+            meta={meta ? { page: meta.page, pages: meta.pages, total: meta.total } : undefined}
+            onPageChange={(next) => updateParams({ page: String(next) })}
+            toolbar={
+              <div className="flex flex-wrap items-center gap-3">
+                <form
+                  className="flex min-w-64 flex-1 items-center gap-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    updateParams({ q: search.trim() || null, page: null });
+                  }}
+                >
+                  <Input
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="جستجوی عنوان پست…"
+                    aria-label="جستجوی عنوان پست"
+                  />
+                  <Button size="sm" type="submit" variant="outline">
+                    جستجو
+                  </Button>
+                </form>
+                <select
+                  value={statusParam}
+                  onChange={(event) =>
+                    updateParams({ status: event.target.value || null, page: null })
+                  }
+                  aria-label="فیلتر وضعیت انتشار"
+                  className="h-11 w-40 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20"
+                >
+                  <option value="">همه وضعیت‌ها</option>
+                  <option value="published">منتشر شده</option>
+                  <option value="draft">پیش‌نویس</option>
+                </select>
+                <input
+                  type="date"
+                  value={dateFrom}
+                  onChange={(event) =>
+                    updateParams({ date_from: event.target.value || null, page: null })
+                  }
+                  aria-label="از تاریخ"
+                  title="از تاریخ"
+                  className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20"
+                />
+                <input
+                  type="date"
+                  value={dateTo}
+                  onChange={(event) =>
+                    updateParams({ date_to: event.target.value || null, page: null })
+                  }
+                  aria-label="تا تاریخ"
+                  title="تا تاریخ"
+                  className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20"
+                />
+              </div>
+            }
           />
 
           {mode && (

@@ -16,14 +16,20 @@ interface CacheEntry {
   subcategories?: number;
   version?: number;
   mode?: string;
+  entries?: number;
+  ttl_minutes?: number;
+  temperature?: number | null;
+  humidity?: number | null;
 }
 
 interface CacheStatus {
   map: CacheEntry;
   catalog: CacheEntry;
+  posts: CacheEntry;
+  weather: CacheEntry;
 }
 
-type CacheName = "map" | "catalog" | "all";
+type CacheName = "map" | "catalog" | "posts" | "weather" | "all";
 
 const CARDS: Array<{
   name: Exclude<CacheName, "all">;
@@ -58,6 +64,38 @@ const CARDS: Array<{
       { label: "زیردسته", value: fa(entry.subcategories ?? 0) },
     ],
   },
+  {
+    name: "posts",
+    title: "فهرست پست‌های اکسپلور",
+    description:
+      "پاسخ صفحه‌بندی‌شده و فیلترشده فهرست پست‌ها برای هر ترکیب جستجو، کوتاه‌مدت در Redis نگهداری می‌شود و با هر تغییر مدیر پاک می‌شود.",
+    readyLabel: "گرم",
+    emptyLabel: "خالی",
+    stats: (entry) => [
+      { label: "ترکیب کش‌شده", value: fa(entry.entries ?? 0) },
+      { label: "نسخه", value: fa(entry.version ?? 0) },
+      { label: "مدت نگهداری", value: `${fa(entry.ttl_minutes ?? 1)} دقیقه` },
+    ],
+  },
+  {
+    name: "weather",
+    title: "هواشناسی بهبهان",
+    description:
+      "پیش‌بینی هوا از Open-Meteo یک بار در سرور دریافت و در Redis نگهداری می‌شود تا همه بازدیدکنندگان از یک پاسخ مشترک استفاده کنند.",
+    readyLabel: "گرم",
+    emptyLabel: "خالی",
+    stats: (entry) => [
+      {
+        label: "دما",
+        value: entry.temperature != null ? `${fa(Math.round(entry.temperature))}°` : "—",
+      },
+      {
+        label: "رطوبت",
+        value: entry.humidity != null ? `${fa(Math.round(entry.humidity))}٪` : "—",
+      },
+      { label: "مدت نگهداری", value: `${fa(entry.ttl_minutes ?? 15)} دقیقه` },
+    ],
+  },
 ];
 
 export function AdminCachePage() {
@@ -73,6 +111,8 @@ export function AdminCachePage() {
     void queryClient.invalidateQueries({ queryKey: ["map"] });
     void queryClient.invalidateQueries({ queryKey: ["categories"] });
     void queryClient.invalidateQueries({ queryKey: ["subcategories"] });
+    void queryClient.invalidateQueries({ queryKey: ["posts", "feed"] });
+    void queryClient.invalidateQueries({ queryKey: ["behbahan", "weather"] });
   }
 
   const rebuild = useMutation({
@@ -107,10 +147,11 @@ export function AdminCachePage() {
         <div>
           <h1 className="text-lg font-black text-slate-900">کش‌ها</h1>
           <p className="mt-1 max-w-2xl text-xs leading-6 text-slate-500">
-            داده‌های پرمصرف در Redis نگهداری می‌شوند تا نقشه و دسته‌بندی‌ها سریع بارگذاری
-            شوند. نقشه یک عکس فوری واحد می‌گیرد و خوشه‌ها را در مرورگر می‌سازد؛ بنابراین
-            جابه‌جایی و زوم روی نقشه درخواست تازه‌ای به سرور نمی‌فرستد. پس از هر تغییر
-            کسب‌وکار، کارگر به‌صورت خودکار این عکس فوری را تازه می‌کند.
+            داده‌های پرمصرف در Redis نگهداری می‌شوند تا نقشه، دسته‌بندی‌ها، فهرست
+            پست‌ها و هواشناسی سریع بارگذاری شوند. نقشه یک عکس فوری واحد می‌گیرد و
+            خوشه‌ها را در مرورگر می‌سازد؛ بنابراین جابه‌جایی و زوم روی نقشه درخواست
+            تازه‌ای به سرور نمی‌فرستد. پس از هر تغییر کسب‌وکار، کارگر به‌صورت خودکار
+            این عکس فوری را تازه می‌کند.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -189,8 +230,8 @@ export function AdminCachePage() {
 
       <p className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-3 text-[11px] leading-6 text-slate-500">
         پاک کردن کش خطرناک نیست: در اولین درخواست عمومی، داده به‌صورت خودکار از پایگاه داده
-        بازسازی می‌شود. بازسازی دستی زمانی مفید است که بخواهید تغییرات را بی‌درنگ روی نقشه
-        ببینید.
+        بازسازی می‌شود. بازسازی دستی زمانی مفید است که بخواهید تغییرات را بی‌درنگ روی نقشه،
+        فهرست پست‌ها یا هواشناسی ببینید.
       </p>
     </section>
   );

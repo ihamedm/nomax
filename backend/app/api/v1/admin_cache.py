@@ -1,7 +1,8 @@
 """Dashboard maintenance for the Redis-backed caches.
 
-Exposes the map snapshot and category catalog so an operator can inspect,
-flush and rebuild them without touching Redis directly.
+Exposes the map snapshot, category catalog, explorer post list and weather
+proxy so an operator can inspect, flush and rebuild them without touching
+Redis directly.
 """
 
 from fastapi import APIRouter, Depends, Request
@@ -13,17 +14,19 @@ from app.core.errors import AppError
 from app.core.redis import get_redis
 from app.db.session import get_db
 from app.models.user import User
-from app.services import catalog_cache, map_cache
+from app.services import catalog_cache, map_cache, posts_cache, weather
 
 router = APIRouter(prefix="/admin/cache", tags=["admin-cache"])
 
-CACHE_NAMES = ("map", "catalog", "all")
+CACHE_NAMES = ("map", "catalog", "posts", "weather", "all")
 
 
 async def _status(redis) -> dict:
     return {
         "map": await map_cache.cache_status(redis),
         "catalog": await catalog_cache.catalog_status(redis),
+        "posts": await posts_cache.cache_status(redis),
+        "weather": await weather.cache_status(redis),
     }
 
 
@@ -51,6 +54,11 @@ async def rebuild_cache(
         await map_cache.rebuild_map_cache(session, redis)
     if name in ("catalog", "all"):
         await catalog_cache.rebuild_catalog(session, redis)
+    if name in ("posts", "all"):
+        # Per-filter keys rebuild on demand; invalidating forces fresh data.
+        await posts_cache.flush_posts_cache(redis)
+    if name in ("weather", "all"):
+        await weather.rebuild_weather_cache(redis)
 
     await _write_audit(
         session,
@@ -80,6 +88,10 @@ async def flush_cache(
         await map_cache.flush_map_cache(redis)
     if name in ("catalog", "all"):
         await catalog_cache.flush_catalog(redis)
+    if name in ("posts", "all"):
+        await posts_cache.flush_posts_cache(redis)
+    if name in ("weather", "all"):
+        await weather.flush_weather_cache(redis)
 
     await _write_audit(
         session,

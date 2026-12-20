@@ -169,17 +169,21 @@ export function PostDetailPage() {
 
   async function share() {
     if (!post) return;
-    const url = shareUrl;
+    const abstract =
+      post.summary?.trim() || bodyText(post.body ?? "").trim().slice(0, 200);
+    const text = [post.title, abstract, "جزییات بیشتر در لینک زیر", shareUrl]
+      .filter(Boolean)
+      .join("\n");
     if (navigator.share) {
       try {
-        await navigator.share({ title: post.title, url });
+        await navigator.share({ title: post.title, text });
         return;
       } catch {
         // The user cancelled the native share sheet.
       }
     }
-    await navigator.clipboard.writeText(url);
-    toast("لینک پست کپی شد.");
+    await navigator.clipboard.writeText(text);
+    toast("متن پست کپی شد.");
   }
 
   if (isLoading) {

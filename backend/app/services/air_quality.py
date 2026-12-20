@@ -7,10 +7,13 @@ server rejects, so we proxy and cache here instead.
 """
 
 import json
+import logging
 
 import httpx
 
 from app.core.errors import AppError
+
+logger = logging.getLogger("nomax.air_quality")
 
 _BASE = "https://aqms.doe.ir/Service/api"
 _STATE_ID = 9  # Khuzestan
@@ -64,9 +67,15 @@ async def _fetch() -> dict:
 
 
 async def fetch_behbahan_air(redis) -> dict:
-    cached = await redis.get(_CACHE_KEY)
-    if cached:
-        return json.loads(cached)
+    try:
+        cached = await redis.get(_CACHE_KEY)
+        if cached:
+            return json.loads(cached)
+    except Exception:  # noqa: BLE001 - Redis outage must not break the proxy
+        logger.warning("air quality cache read failed", exc_info=True)
     data = await _fetch()
-    await redis.set(_CACHE_KEY, json.dumps(data), ex=_CACHE_TTL_SECONDS)
+    try:
+        await redis.set(_CACHE_KEY, json.dumps(data), ex=_CACHE_TTL_SECONDS)
+    except Exception:  # noqa: BLE001
+        logger.warning("air quality cache write failed", exc_info=True)
     return data

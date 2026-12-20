@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import sqlalchemy as sa
 from botocore.exceptions import BotoCoreError, ClientError
@@ -17,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.deps import get_current_user, get_optional_user, require_permissions
 from app.core.config import settings
 from app.core.errors import AppError
+from app.core.redis import get_redis
 from app.db.session import get_db
 from app.models.business import Business, BusinessStatus
 from app.models.news_crawler import NewsCrawlerRun
@@ -24,7 +26,7 @@ from app.models.post import Post, PostSchemaType, PostType
 from app.models.post_category import PostCategory
 from app.models.post_like import PostLike
 from app.models.user import User
-from app.services import news_crawler, storage
+from app.services import news_crawler, posts_cache, storage
 from app.services.slug import next_post_short_id, unique_post_slug
 
 router = APIRouter(prefix="/posts", tags=["posts"])
@@ -287,16 +289,30 @@ async def list_posts(
     limit: int = Query(30, ge=1, le=60),
     offset: int = Query(0, ge=0),
     session: AsyncSession = Depends(get_db),
+    redis=Depends(get_redis),
 ) -> dict:
+    normalized_type = type or None
+    normalized_category = category or None
+    key = await posts_cache.cache_key(
+        redis,
+        type=normalized_type,
+        category=normalized_category,
+        limit=limit,
+        offset=offset,
+    )
+    cached = await posts_cache.get(redis, key)
+    if cached is not None:
+        return cached
+
     conditions = [
         Post.is_published.is_(True),
         Post.deleted_at.is_(None),
         Post.published_at.is_not(None),
     ]
-    if type is not None:
-        conditions.append(Post.type == _type(type))
-    if category:
-        conditions.append(Post.category.has(PostCategory.slug == category))
+    if normalized_type is not None:
+        conditions.append(Post.type == _type(normalized_type))
+    if normalized_category:
+        conditions.append(Post.category.has(PostCategory.slug == normalized_category))
 
     total = int(
         (
@@ -320,10 +336,12 @@ async def list_posts(
             .limit(limit)
         )
     ).scalars().unique().all()
-    return {
+    payload = {
         "data": {"items": [_payload(post, include_body=False) for post in posts]},
         "meta": {"total": total, "limit": limit, "offset": offset},
     }
+    await posts_cache.set(redis, key, payload)
+    return payload
 
 
 @router.get("/categories")
@@ -472,6 +490,9 @@ async def unlike_post(
 @admin_router.get("")
 async def list_admin_posts(
     q: str | None = Query(None, max_length=120),
+    status: str | None = Query(None, pattern="^(draft|published)$"),
+    date_from: str | None = Query(None),
+    date_to: str | None = Query(None),
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1, le=100),
     actor: User = Depends(require_permissions("post.read")),
@@ -481,7 +502,28 @@ async def list_admin_posts(
     conditions = [Post.deleted_at.is_(None)]
     if q:
         term = f"%{q.strip()}%"
-        conditions.append(sa.or_(Post.title.ilike(term), Post.slug.ilike(term)))
+        conditions.append(Post.title.ilike(term))
+    if status == "published":
+        conditions.append(Post.is_published.is_(True))
+    elif status == "draft":
+        conditions.append(Post.is_published.is_(False))
+
+    date_col = sa.func.coalesce(Post.published_at, Post.created_at)
+    try:
+        if date_from:
+            start = datetime.combine(
+                date.fromisoformat(date_from), time.min, tzinfo=ZoneInfo("Asia/Tehran")
+            ).astimezone(timezone.utc)
+            conditions.append(date_col >= start)
+        if date_to:
+            end = datetime.combine(
+                date.fromisoformat(date_to) + timedelta(days=1),
+                time.min,
+                tzinfo=ZoneInfo("Asia/Tehran"),
+            ).astimezone(timezone.utc)
+            conditions.append(date_col < end)
+    except ValueError:
+        raise AppError("validation_error", "invalid_date", 422)
 
     total = int(
         (
@@ -495,14 +537,19 @@ async def list_admin_posts(
         await session.execute(
             sa.select(Post)
             .where(*conditions)
-            .order_by(Post.created_at.desc())
+            .order_by(date_col.desc())
             .offset((page - 1) * per_page)
             .limit(per_page)
         )
     ).scalars().unique().all()
     return {
         "data": {"items": [_payload(post) for post in posts]},
-        "meta": {"page": page, "per_page": per_page, "total": total},
+        "meta": {
+            "page": page,
+            "per_page": per_page,
+            "total": total,
+            "pages": max(1, (total + per_page - 1) // per_page),
+        },
     }
 
 
@@ -544,6 +591,7 @@ async def create_post(
     payload: dict,
     actor: User = Depends(require_permissions("post.manage")),
     session: AsyncSession = Depends(get_db),
+    redis=Depends(get_redis),
 ) -> dict:
     del actor
     post_type = _type(payload.get("type") or PostType.NEWS.value)
@@ -601,6 +649,7 @@ async def create_post(
     session.add(post)
     await session.commit()
     await session.refresh(post)
+    await posts_cache.invalidate(redis)
     return {"data": _payload(post)}
 
 
@@ -610,6 +659,7 @@ async def update_post(
     payload: dict,
     actor: User = Depends(require_permissions("post.manage")),
     session: AsyncSession = Depends(get_db),
+    redis=Depends(get_redis),
 ) -> dict:
     del actor
     try:
@@ -686,6 +736,7 @@ async def update_post(
     _validate_state(post)
     await session.commit()
     await session.refresh(post)
+    await posts_cache.invalidate(redis)
     return {"data": _payload(post)}
 
 
@@ -694,6 +745,7 @@ async def delete_post(
     post_id: str,
     actor: User = Depends(require_permissions("post.manage")),
     session: AsyncSession = Depends(get_db),
+    redis=Depends(get_redis),
 ) -> dict:
     del actor
     try:
@@ -705,6 +757,7 @@ async def delete_post(
         raise AppError("not_found", "post_not_found", 404)
     post.deleted_at = _now()
     await session.commit()
+    await posts_cache.invalidate(redis)
     return {"data": {"id": str(post.id), "deleted": True}}
 
 
@@ -772,6 +825,7 @@ async def create_post_category(
     payload: dict,
     actor: User = Depends(require_permissions("post.manage")),
     session: AsyncSession = Depends(get_db),
+    redis=Depends(get_redis),
 ) -> dict:
     del actor
     name = _clean_text(payload.get("name"), limit=120)
@@ -788,6 +842,7 @@ async def create_post_category(
     session.add(category)
     await session.commit()
     await session.refresh(category)
+    await posts_cache.invalidate(redis)
     return {"data": _post_category_payload(category)}
 
 
@@ -797,6 +852,7 @@ async def update_post_category(
     payload: dict,
     actor: User = Depends(require_permissions("post.manage")),
     session: AsyncSession = Depends(get_db),
+    redis=Depends(get_redis),
 ) -> dict:
     del actor
     category = await session.get(PostCategory, category_id)
@@ -817,6 +873,7 @@ async def update_post_category(
         category.image_url = _clean_url(payload.get("image_url"))
     await session.commit()
     await session.refresh(category)
+    await posts_cache.invalidate(redis)
     return {"data": _post_category_payload(category)}
 
 
@@ -825,6 +882,7 @@ async def delete_post_category(
     category_id: int,
     actor: User = Depends(require_permissions("post.manage")),
     session: AsyncSession = Depends(get_db),
+    redis=Depends(get_redis),
 ) -> dict:
     del actor
     category = await session.get(PostCategory, category_id)
@@ -835,4 +893,5 @@ async def delete_post_category(
     )
     await session.delete(category)
     await session.commit()
+    await posts_cache.invalidate(redis)
     return {"data": {"id": category_id, "deleted": True}}
