@@ -451,7 +451,7 @@ export default function AdminPostsPage() {
               <div
                 role="radiogroup"
                 aria-label="اندازه کارت در اکسپلور"
-                className="grid grid-cols-4 gap-2"
+                className="flex items-center gap-3 py-1"
               >
                 {POST_CARD_SIZES.map((size) => {
                   const active = form.card_size === size;
@@ -465,10 +465,10 @@ export default function AdminPostsPage() {
                       title={POST_CARD_SIZE_LABEL[size]}
                       onClick={() => setForm({ ...form, card_size: size })}
                       className={cn(
-                        "flex flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-medium transition",
+                        "shrink-0 rounded-md p-0 transition-colors",
                         active
-                          ? "border-brand-500 bg-brand-50 text-brand-700"
-                          : "border-slate-200 bg-white text-slate-500 hover:border-slate-300",
+                          ? "text-brand-600"
+                          : "text-slate-400 hover:text-slate-500",
                       )}
                     >
                       <span
@@ -487,7 +487,6 @@ export default function AdminPostsPage() {
                           />
                         ))}
                       </span>
-                      {POST_CARD_SIZE_LABEL[size].replace(/\s*\(.*\)$/, "")}
                     </button>
                   );
                 })}
