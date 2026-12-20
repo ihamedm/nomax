@@ -219,6 +219,9 @@ const MESSAGES: Record<string, string> = {
   image_url_too_long: "نشانی تصویر بیش از حد طولانی است.",
   images_must_be_a_list: "فهرست تصاویر معتبر نیست.",
   invalid_image: "یکی از تصاویر معتبر نیست.",
+  too_many_keywords: "تعداد کلمه‌های کلیدی از حد مجاز (۵ مورد) بیشتر است.",
+  keyword_too_long: "طول یکی از کلمه‌های کلیدی بیش از حد مجاز است.",
+  invalid_schema_type: "نوع داده ساختاریافته انتخاب‌شده معتبر نیست.",
 };
 
 export function errorMessage(error: unknown): string {

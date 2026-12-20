@@ -180,6 +180,13 @@ export interface PostBusinessRef {
 
 export type PostCardSize = "1x1" | "1x2" | "2x1" | "2x2";
 
+export type PostSchemaType =
+  | "auto"
+  | "article"
+  | "news_article"
+  | "video_object"
+  | "none";
+
 export interface PostCategory {
   id: number;
   slug: string;
@@ -207,6 +214,16 @@ export interface PostItem {
   is_published: boolean;
   published_at: string | null;
   pinned_at: string | null;
+  seo_title: string | null;
+  seo_description: string | null;
+  focus_keywords: string[];
+  canonical_url: string | null;
+  robots_index: boolean;
+  robots_follow: boolean;
+  og_title: string | null;
+  og_description: string | null;
+  og_image_url: string | null;
+  schema_type: PostSchemaType;
   created_at: string;
   business: PostBusinessRef | null;
   category: PostCategory | null;

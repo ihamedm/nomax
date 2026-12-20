@@ -20,7 +20,7 @@ from app.core.errors import AppError
 from app.db.session import get_db
 from app.models.business import Business, BusinessStatus
 from app.models.news_crawler import NewsCrawlerRun
-from app.models.post import Post, PostType
+from app.models.post import Post, PostSchemaType, PostType
 from app.models.post_category import PostCategory
 from app.models.post_like import PostLike
 from app.models.user import User
@@ -87,6 +87,8 @@ def _type(value: object) -> PostType:
 
 
 CARD_SIZES = ("1x1", "1x2", "2x1", "2x2")
+SCHEMA_TYPES = {item.value for item in PostSchemaType}
+MAX_FOCUS_KEYWORDS = 5
 
 
 def _card_size(value: object) -> str:
@@ -94,6 +96,35 @@ def _card_size(value: object) -> str:
     if size not in CARD_SIZES:
         raise AppError("validation_error", "invalid_card_size", 422)
     return size
+
+
+def _clean_keywords(value: object) -> list[str]:
+    """Normalize focus keywords: comma/newline separated, deduped, capped at 5."""
+    if isinstance(value, str):
+        raw = value.replace("،", ",").replace("\n", ",").split(",")
+    elif isinstance(value, list):
+        raw = value
+    else:
+        raw = []
+    keywords: list[str] = []
+    for item in raw:
+        keyword = " ".join(str(item or "").strip().lower().split())
+        if not keyword:
+            continue
+        if len(keyword) > 60:
+            raise AppError("validation_error", "keyword_too_long", 422)
+        if keyword not in keywords:
+            keywords.append(keyword)
+    if len(keywords) > MAX_FOCUS_KEYWORDS:
+        raise AppError("validation_error", "too_many_keywords", 422)
+    return keywords
+
+
+def _schema_type(value: object) -> str:
+    schema = str(value or PostSchemaType.AUTO.value)
+    if schema not in SCHEMA_TYPES:
+        raise AppError("validation_error", "invalid_schema_type", 422)
+    return schema
 
 
 def _business_ref(business: Business | None) -> dict | None:
@@ -192,6 +223,16 @@ def _payload(post: Post, *, include_body: bool = True) -> dict:
         "is_published": post.is_published,
         "published_at": post.published_at,
         "pinned_at": post.pinned_at,
+        "seo_title": post.seo_title,
+        "seo_description": post.seo_description,
+        "focus_keywords": post.focus_keywords or [],
+        "canonical_url": post.canonical_url,
+        "robots_index": post.robots_index,
+        "robots_follow": post.robots_follow,
+        "og_title": post.og_title,
+        "og_description": post.og_description,
+        "og_image_url": post.og_image_url,
+        "schema_type": post.schema_type,
         "created_at": post.created_at,
         "business": _business_ref(post.business),
         "category": _post_category_ref(post.category),
@@ -545,6 +586,16 @@ async def create_post(
         published_at=_now() if is_published else None,
         pinned_at=_now() if payload.get("pinned") else None,
         card_size=_card_size(payload.get("card_size")),
+        seo_title=_clean_text(payload.get("seo_title"), limit=200),
+        seo_description=_clean_text(payload.get("seo_description"), limit=500),
+        focus_keywords=_clean_keywords(payload.get("focus_keywords")),
+        canonical_url=_clean_url(payload.get("canonical_url")),
+        robots_index=bool(payload.get("robots_index", True)),
+        robots_follow=bool(payload.get("robots_follow", True)),
+        og_title=_clean_text(payload.get("og_title"), limit=200),
+        og_description=_clean_text(payload.get("og_description"), limit=500),
+        og_image_url=_clean_url(payload.get("og_image_url")),
+        schema_type=_schema_type(payload.get("schema_type")),
     )
     _validate_state(post)
     session.add(post)
@@ -613,6 +664,24 @@ async def update_post(
             post.pinned_at = None
     if "card_size" in payload:
         post.card_size = _card_size(payload.get("card_size"))
+    for field, limit in (
+        ("seo_title", 200),
+        ("seo_description", 500),
+        ("og_title", 200),
+        ("og_description", 500),
+    ):
+        if field in payload:
+            setattr(post, field, _clean_text(payload.get(field), limit=limit))
+    for field in ("canonical_url", "og_image_url"):
+        if field in payload:
+            setattr(post, field, _clean_url(payload.get(field)))
+    if "focus_keywords" in payload:
+        post.focus_keywords = _clean_keywords(payload.get("focus_keywords"))
+    for field in ("robots_index", "robots_follow"):
+        if field in payload:
+            setattr(post, field, bool(payload.get(field)))
+    if "schema_type" in payload:
+        post.schema_type = _schema_type(payload.get("schema_type"))
 
     _validate_state(post)
     await session.commit()

@@ -9,6 +9,11 @@ import { useToast } from "@/components/ui/toast";
 import { AdminModal } from "@/features/admin/AdminModal";
 import { NewsCrawlerPanel } from "@/features/admin/NewsCrawlerPanel";
 import { PostCategoriesPanel } from "@/features/admin/PostCategoriesPanel";
+import {
+  EMPTY_POST_SEO,
+  PostSeoPanel,
+  type PostSeoForm,
+} from "@/features/admin/PostSeoPanel";
 import { DataTable, type DataColumn } from "@/features/admin/data-table";
 import {
   POST_CARD_SIZES,
@@ -30,7 +35,7 @@ interface BusinessOption {
   slug: string;
 }
 
-interface PostForm {
+interface PostForm extends PostSeoForm {
   type: PostType;
   card_size: PostCardSize;
   title: string;
@@ -46,6 +51,7 @@ interface PostForm {
 }
 
 const EMPTY: PostForm = {
+  ...EMPTY_POST_SEO,
   type: "news",
   card_size: "1x1",
   title: "",
@@ -132,6 +138,16 @@ export default function AdminPostsPage() {
         business_id: form.type === "promo" ? form.business_id : null,
         category_id: form.category_id ? Number(form.category_id) : null,
         is_published: form.is_published,
+        seo_title: form.seo_title,
+        seo_description: form.seo_description,
+        focus_keywords: form.focus_keywords,
+        canonical_url: form.canonical_url,
+        robots_index: form.robots_index,
+        robots_follow: form.robots_follow,
+        og_title: form.og_title,
+        og_description: form.og_description,
+        og_image_url: form.og_image_url,
+        schema_type: form.schema_type,
       };
       return mode === "create"
         ? api("/admin/posts", { method: "POST", body: JSON.stringify(payload) })
@@ -297,6 +313,16 @@ export default function AdminPostsPage() {
                 business_id: row.business?.id ?? "",
                 category_id: row.category ? String(row.category.id) : "",
                 is_published: row.is_published,
+                seo_title: row.seo_title ?? "",
+                seo_description: row.seo_description ?? "",
+                focus_keywords: row.focus_keywords.join("، "),
+                canonical_url: row.canonical_url ?? "",
+                robots_index: row.robots_index,
+                robots_follow: row.robots_follow,
+                og_title: row.og_title ?? "",
+                og_description: row.og_description ?? "",
+                og_image_url: row.og_image_url ?? "",
+                schema_type: row.schema_type ?? "auto",
               });
               setBizQuery(row.business?.name ?? "");
               setBizDebounced(row.business?.name ?? "");
@@ -642,6 +668,20 @@ export default function AdminPostsPage() {
                 )}
               </div>
             )}
+
+            <PostSeoPanel
+              values={form}
+              onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
+              title={form.title}
+              slug={editing?.slug ?? ""}
+              summary={form.summary}
+              body={form.body}
+              coverImage={
+                (form.type === "video"
+                  ? form.cover_url
+                  : form.media_url || form.cover_url) || null
+              }
+            />
 
             <div className="flex gap-2 sm:col-span-2">
               <Button type="submit" loading={save.isPending}>

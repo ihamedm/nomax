@@ -1,6 +1,9 @@
+from urllib.parse import quote
+
 import sqlalchemy as sa
 
 from app.core.config import settings
+from app.core.security import create_access_token
 from app.db.seed import seed_categories
 from app.models.business import Business, BusinessStatus
 from app.models.category import Category
@@ -45,3 +48,33 @@ async def test_sitemap_lists_only_public_urls(client, db_session, create_user):
     assert f"{settings.SITE_URL}/businesses/{approved.slug}" in response.text
     assert "hidden-shop" not in response.text
     assert f"{settings.SITE_URL}/search?cat={category.slug}" in response.text
+
+
+async def test_sitemap_skips_noindex_posts(client, create_user):
+    admin = await create_user(
+        "09160000043", UserRole.ADMIN, permissions=["post.read", "post.manage"]
+    )
+    headers = {"Authorization": f"Bearer {create_access_token(admin.id, admin.role.value)}"}
+    visible = await client.post(
+        "/api/v1/admin/posts",
+        json={"type": "news", "title": "خبر قابل ایندکس", "is_published": True},
+        headers=headers,
+    )
+    hidden = await client.post(
+        "/api/v1/admin/posts",
+        json={
+            "type": "news",
+            "title": "خبر بدون ایندکس",
+            "is_published": True,
+            "robots_index": False,
+        },
+        headers=headers,
+    )
+    assert visible.status_code == 200, visible.text
+    assert hidden.status_code == 200, hidden.text
+
+    response = await client.get("/sitemap.xml")
+    visible_slug = quote(visible.json()["data"]["slug"], safe="")
+    hidden_slug = quote(hidden.json()["data"]["slug"], safe="")
+    assert f"/explore/{visible_slug}" in response.text
+    assert f"/explore/{hidden_slug}" not in response.text

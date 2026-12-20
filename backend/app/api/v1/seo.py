@@ -80,6 +80,7 @@ async def sitemap(session: AsyncSession = Depends(get_db)) -> Response:
                 Post.is_published.is_(True),
                 Post.deleted_at.is_(None),
                 Post.published_at.is_not(None),
+                Post.robots_index.is_(True),
             )
             .order_by(Post.published_at.desc())
         )

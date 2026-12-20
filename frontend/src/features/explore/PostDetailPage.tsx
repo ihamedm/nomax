@@ -13,9 +13,50 @@ import { formatJalaliDateTime, formatRelative } from "@/lib/jalali";
 import { useApi } from "@/lib/query";
 import { bodyText, isHtmlBody, sanitizeHtml, withSource } from "@/lib/rich-text";
 import { absoluteUrl, useSeo } from "@/lib/seo";
+import { effectiveSeoDescription, effectiveSeoTitle } from "@/lib/seo-analysis";
 import { useAuth } from "@/stores/auth";
 import type { PostItem } from "@/types";
 import { POST_TYPE_LABEL, postCoverImage } from "./post";
+
+const GENERIC_DESCRIPTION =
+  "خبر، عکس و ویدئوی شهر بهبهان و پیشنهادهای ویژه کسب‌وکارهای محلی.";
+
+/** JSON-LD graph for the post, honouring the per-post schema override. */
+function postJsonLd(post: PostItem): Record<string, unknown> | null {
+  const selected = post.schema_type ?? "auto";
+  if (selected === "none") return null;
+  const resolved =
+    selected === "auto"
+      ? post.type === "video" && post.media_url
+        ? "video_object"
+        : "news_article"
+      : selected;
+  const description =
+    post.seo_description || post.summary || bodyText(post.body ?? "") || post.title;
+  const image = post.og_image_url || postCoverImage(post) || undefined;
+
+  if (resolved === "video_object") {
+    if (!post.media_url) return null;
+    return {
+      "@context": "https://schema.org",
+      "@type": "VideoObject",
+      name: post.title,
+      description,
+      thumbnailUrl: image ? [image] : undefined,
+      uploadDate: post.published_at || post.created_at,
+      contentUrl: post.media_url,
+    };
+  }
+  return {
+    "@context": "https://schema.org",
+    "@type": resolved === "article" ? "Article" : "NewsArticle",
+    headline: post.title,
+    description,
+    image,
+    datePublished: post.published_at || post.created_at,
+    inLanguage: "fa-IR",
+  };
+}
 
 function PostMedia({ post }: { post: PostItem }) {
   if (post.type === "video" && post.media_url) {
@@ -65,7 +106,7 @@ export function PostDetailPage() {
 
   const { data: post, isLoading, error } = useApi<PostItem>(
     ["post", slug],
-    `/posts/${slug}`,
+    `/posts/${encodeURIComponent(slug)}`,
     { enabled: Boolean(slug) },
   );
   const { data: feed } = useApi<{ items: PostItem[] }>(
@@ -89,44 +130,33 @@ export function PostDetailPage() {
 
   const like = useMutation({
     mutationFn: () =>
-      api(`/posts/${slug}/like`, { method: post?.is_liked ? "DELETE" : "POST" }),
+      api(`/posts/${encodeURIComponent(slug)}/like`, {
+        method: post?.is_liked ? "DELETE" : "POST",
+      }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["post", slug] });
     },
     onError: (err: ApiError) => toast(errorMessage(err)),
   });
 
+  const jsonLd = post ? [postJsonLd(post)].filter(Boolean) : [];
   useSeo({
-    title: post ? `${post.title} | اکسپلور نومکس` : "اکسپلور نومکس",
-    description:
-      post?.summary ||
-      (post ? bodyText(post.body ?? "").slice(0, 160) : "") ||
-      "خبر، عکس و ویدئوی شهر بهبهان و پیشنهادهای ویژه کسب‌وکارهای محلی.",
+    title: post ? effectiveSeoTitle(post.title, post.seo_title) : "اکسپلور نومکس",
+    description: post
+      ? effectiveSeoDescription(
+          post.seo_description,
+          post.summary,
+          bodyText(post.body ?? ""),
+        ) || GENERIC_DESCRIPTION
+      : GENERIC_DESCRIPTION,
     path: `/explore/${slug}`,
-    image: post ? postCoverImage(post) : null,
-    jsonLd: post
-      ? [
-          post.type === "video" && post.media_url
-            ? {
-                "@context": "https://schema.org",
-                "@type": "VideoObject",
-                name: post.title,
-                description: post.summary || bodyText(post.body ?? "") || post.title,
-                thumbnailUrl: post.cover_url ? [post.cover_url] : undefined,
-                uploadDate: post.published_at || post.created_at,
-                contentUrl: post.media_url,
-              }
-            : {
-                "@context": "https://schema.org",
-                "@type": "NewsArticle",
-                headline: post.title,
-                description: post.summary || bodyText(post.body ?? "") || post.title,
-                image: postCoverImage(post) || undefined,
-                datePublished: post.published_at || post.created_at,
-                inLanguage: "fa-IR",
-              },
-        ]
-      : [],
+    canonical: post?.canonical_url || null,
+    image: post ? post.og_image_url || postCoverImage(post) : null,
+    noindex: post ? !post.robots_index : false,
+    nofollow: post ? !post.robots_follow : false,
+    ogTitle: post?.og_title || null,
+    ogDescription: post?.og_description || null,
+    jsonLd: jsonLd as Record<string, unknown>[],
   });
 
   function handleLike() {

@@ -1,7 +1,8 @@
-"""ASCII slugs for public business URLs.
+"""Public URL slugs.
 
-Persian names are transliterated so `/businesses/<slug>` stays URL-safe and
-readable: «کافه ستاره» becomes `kafe-stare`.
+Business names are transliterated to ASCII (`کافه ستاره` → `kafe-stare`).
+Post titles keep their Persian text, normalized for use in a URL
+(`آغاز عملیات عمرانی` → `آغاز-عملیات-عمرانی`).
 """
 from __future__ import annotations
 
@@ -45,6 +46,23 @@ def slugify(value: str) -> str:
     return _NON_SLUG.sub("-", text.translate(_LETTERS).lower()).strip("-")
 
 
+_ARABIC_DIACRITICS = re.compile(r"[\u0640\u064B-\u065F\u0670]")
+_PERSIAN_LETTERS = str.maketrans(
+    {
+        "ي": "ی", "ى": "ی", "ك": "ک", "ة": "ه",
+        "أ": "ا", "إ": "ا", "ٱ": "ا", "ؤ": "و",
+    }
+)
+# Keep Persian/Arabic letters, Latin letters and digits; everything else
+# (spaces, ZWNJ, punctuation, emoji) becomes a single hyphen.
+_NON_POST_SLUG = re.compile(r"[^0-9a-z\u0621-\u06d3\u06f0-\u06f9]+")
+
+
+def normalize_post_slug(title: str) -> str:
+    text = _ARABIC_DIACRITICS.sub("", title).translate(_PERSIAN_LETTERS).lower()
+    return _NON_POST_SLUG.sub("-", text).strip("-")[:80].strip("-")
+
+
 async def unique_business_slug(session: AsyncSession, name: str) -> str:
     """Slug from the business name; `-2`, `-3`… when the base is taken."""
     # shortcut: check-then-insert means two concurrent creates of the same name
@@ -61,8 +79,8 @@ async def unique_business_slug(session: AsyncSession, name: str) -> str:
 
 
 async def unique_post_slug(session: AsyncSession, title: str) -> str:
-    """Slug from the post title; `-2`, `-3`… when the base is taken."""
-    base = slugify(title)[:80].strip("-") or "post"
+    """Normalized Persian slug from the post title; `-2`, `-3`… on collisions."""
+    base = normalize_post_slug(title) or "post"
     slug, suffix = base, 2
     while (
         await session.execute(sa.select(Post.id).where(Post.slug == slug))

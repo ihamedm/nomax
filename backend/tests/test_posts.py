@@ -93,8 +93,7 @@ async def test_post_detail_counts_views_and_posts_have_urls(
     admin = await _admin(create_user)
     created = await _create(client, admin, title="آغاز عملیات عمرانی")
 
-    assert created["slug"]
-    assert created["slug"].isascii() and " " not in created["slug"]
+    assert created["slug"] == "آغاز-عملیات-عمرانی"
 
     detail = await client.get(f"/api/v1/posts/{created['slug']}")
     assert detail.status_code == 200
@@ -420,6 +419,94 @@ async def test_post_categories_crud_assignment_and_archive_filter(
     )
     assert deleted.status_code == 200
     assert (await client.get("/api/v1/posts/categories/events")).status_code == 404
+
+
+async def test_post_slug_keeps_normalized_persian_title(client, create_user):
+    admin = await _admin(create_user)
+    first = await _create(client, admin, title="كيفيت يادگيري در شهر")
+    assert first["slug"] == "کیفیت-یادگیری-در-شهر"
+
+    second = await _create(client, admin, title="كيفيت يادگيري در شهر")
+    assert second["slug"] == "کیفیت-یادگیری-در-شهر-2"
+
+    normalized = await _create(client, admin, title="خبرِ مهم! (ویژه)")
+    assert normalized["slug"] == "خبر-مهم-ویژه"
+
+    fallback = await _create(client, admin, title="!!!")
+    assert fallback["slug"] == "post"
+
+    assert (await client.get(f"/api/v1/posts/{first['slug']}")).status_code == 200
+
+
+async def test_post_seo_fields_are_saved_validated_and_served(client, create_user):
+    admin = await _admin(create_user)
+    created = await _create(client, admin, title="خبر سئو")
+    assert created["seo_title"] is None
+    assert created["seo_description"] is None
+    assert created["focus_keywords"] == []
+    assert created["canonical_url"] is None
+    assert created["robots_index"] is True
+    assert created["robots_follow"] is True
+    assert created["schema_type"] == "auto"
+
+    updated = await client.patch(
+        f"/api/v1/admin/posts/{created['id']}",
+        json={
+            "seo_title": "عنوان سئو تازه",
+            "seo_description": "توضیح متا برای گوگل",
+            "focus_keywords": "بازار محلی، بازار محلی, نوروز",
+            "canonical_url": "https://nomax.ir/explore/custom",
+            "robots_index": False,
+            "robots_follow": False,
+            "og_title": "عنوان اشتراک",
+            "og_description": "توضیح اشتراک",
+            "og_image_url": "https://cdn.example.com/og.jpg",
+            "schema_type": "article",
+        },
+        headers=auth(admin),
+    )
+    assert updated.status_code == 200, updated.text
+    data = updated.json()["data"]
+    assert data["seo_title"] == "عنوان سئو تازه"
+    assert data["seo_description"] == "توضیح متا برای گوگل"
+    assert data["focus_keywords"] == ["بازار محلی", "نوروز"]
+    assert data["canonical_url"] == "https://nomax.ir/explore/custom"
+    assert data["robots_index"] is False
+    assert data["robots_follow"] is False
+    assert data["og_title"] == "عنوان اشتراک"
+    assert data["og_description"] == "توضیح اشتراک"
+    assert data["og_image_url"] == "https://cdn.example.com/og.jpg"
+    assert data["schema_type"] == "article"
+
+    detail = await client.get(f"/api/v1/posts/{created['slug']}")
+    assert detail.status_code == 200
+    assert detail.json()["data"]["seo_title"] == "عنوان سئو تازه"
+    assert detail.json()["data"]["focus_keywords"] == ["بازار محلی", "نوروز"]
+
+    too_many = await client.patch(
+        f"/api/v1/admin/posts/{created['id']}",
+        json={"focus_keywords": ["a", "b", "c", "d", "e", "f"]},
+        headers=auth(admin),
+    )
+    assert too_many.status_code == 422
+
+    bad_schema = await client.patch(
+        f"/api/v1/admin/posts/{created['id']}",
+        json={"schema_type": "product"},
+        headers=auth(admin),
+    )
+    assert bad_schema.status_code == 422
+
+    cleared = await client.patch(
+        f"/api/v1/admin/posts/{created['id']}",
+        json={"seo_title": "", "canonical_url": "", "focus_keywords": "", "schema_type": "auto"},
+        headers=auth(admin),
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["data"]["seo_title"] is None
+    assert cleared.json()["data"]["canonical_url"] is None
+    assert cleared.json()["data"]["focus_keywords"] == []
+    assert cleared.json()["data"]["schema_type"] == "auto"
 
 
 async def test_post_category_management_requires_posts_permission(

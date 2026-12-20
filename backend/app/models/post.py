@@ -28,6 +28,14 @@ class PostType(str, Enum):
     PROMO = "promo"
 
 
+class PostSchemaType(str, Enum):
+    AUTO = "auto"
+    ARTICLE = "article"
+    NEWS_ARTICLE = "news_article"
+    VIDEO_OBJECT = "video_object"
+    NONE = "none"
+
+
 class Post(Base):
     """An explorer item: city news, a photo/video, or a business promotion.
 
@@ -85,6 +93,27 @@ class Post(Base):
     # Feed tile footprint: rows x columns, e.g. "2x1" = two rows tall, one column wide.
     card_size: Mapped[str] = mapped_column(
         String(4), nullable=False, default="1x1", server_default="1x1"
+    )
+    # Per-post SEO overrides; empty fields fall back to the post's own title,
+    # summary/body and cover image.
+    seo_title: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    seo_description: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Primary focus keyword first; used for the content analysis checklist.
+    focus_keywords: Mapped[list] = mapped_column(
+        JSON, nullable=False, default=list, server_default=sa.text("'[]'")
+    )
+    canonical_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    robots_index: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=sa.true()
+    )
+    robots_follow: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=sa.true()
+    )
+    og_title: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    og_description: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    og_image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    schema_type: Mapped[str] = mapped_column(
+        String(20), nullable=False, default=PostSchemaType.AUTO.value, server_default="auto"
     )
     view_count: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default=sa.text("0")

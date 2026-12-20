@@ -16,9 +16,15 @@ export interface SeoOptions {
   description?: string;
   /** Canonical path, e.g. `/businesses/kafe-stare`. */
   path: string;
+  /** Per-post canonical override (absolute URL or path). */
+  canonical?: string | null;
   image?: string | null;
   /** Search queries and pending businesses must stay out of the index. */
   noindex?: boolean;
+  nofollow?: boolean;
+  /** Social sharing overrides; fall back to title/description. */
+  ogTitle?: string | null;
+  ogDescription?: string | null;
   jsonLd?: Record<string, unknown>[];
 }
 
@@ -55,26 +61,36 @@ export function applySeo({
   title,
   description = DEFAULT_DESCRIPTION,
   path,
+  canonical,
   image,
   noindex = false,
+  nofollow = false,
+  ogTitle,
+  ogDescription,
   jsonLd = [],
 }: SeoOptions): () => void {
-  const url = absoluteUrl(path);
+  const url = canonical ? absoluteUrl(canonical) : absoluteUrl(path);
   const imageUrl = image ? (image.startsWith("http") ? image : absoluteUrl(image)) : null;
+  const socialTitle = ogTitle || title;
+  const socialDescription = ogDescription || description;
 
   document.title = title;
   setMeta("name", "description", description);
-  setMeta("name", "robots", noindex ? "noindex, follow" : "index, follow");
+  setMeta(
+    "name",
+    "robots",
+    `${noindex ? "noindex" : "index"}, ${nofollow ? "nofollow" : "follow"}`,
+  );
   setMeta("property", "og:type", "website");
   setMeta("property", "og:site_name", SITE_NAME);
   setMeta("property", "og:locale", "fa_IR");
-  setMeta("property", "og:title", title);
-  setMeta("property", "og:description", description);
+  setMeta("property", "og:title", socialTitle);
+  setMeta("property", "og:description", socialDescription);
   setMeta("property", "og:url", url);
   setMeta("property", "og:image", imageUrl);
   setMeta("name", "twitter:card", imageUrl ? "summary_large_image" : "summary");
-  setMeta("name", "twitter:title", title);
-  setMeta("name", "twitter:description", description);
+  setMeta("name", "twitter:title", socialTitle);
+  setMeta("name", "twitter:description", socialDescription);
   setMeta("name", "twitter:image", imageUrl);
   setLink("canonical", url);
 
