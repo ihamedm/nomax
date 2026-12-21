@@ -137,7 +137,7 @@ export function BusinessGallery({ name, images, icon }: BusinessGalleryProps) {
 
   if (count === 0) {
     return (
-      <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-gradient-to-br from-brand-50 via-white to-slate-100 sm:aspect-[16/9]">
+      <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-gradient-to-br from-brand-50 via-white to-slate-100 sm:aspect-[5/2]">
         <span
           aria-hidden
           className="absolute -left-10 -top-12 h-40 w-40 rounded-full border border-brand-100"
@@ -147,10 +147,10 @@ export function BusinessGallery({ name, images, icon }: BusinessGalleryProps) {
           className="absolute -bottom-16 -right-8 h-48 w-48 rounded-full bg-brand-50/80"
         />
         <div className="relative text-center">
-          <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-white bg-white text-3xl shadow-xs">
-            <SvgIcon icon={icon} fallback="🏪" className="h-8 w-8" />
+          <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-white bg-white text-3xl shadow-xs sm:h-20 sm:w-20">
+            <SvgIcon icon={icon} fallbackIcon="building-store" className="h-8 w-8 sm:h-10 sm:w-10" />
           </span>
-          <p className="mt-3 text-xs text-slate-400">تصویری برای این کسب‌وکار ثبت نشده است.</p>
+          <p className="mt-3 text-xs text-slate-400 sm:text-sm">تصویری برای این کسب‌وکار ثبت نشده است.</p>
         </div>
       </div>
     );

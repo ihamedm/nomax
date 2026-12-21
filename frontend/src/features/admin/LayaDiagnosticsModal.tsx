@@ -348,7 +348,7 @@ export function LayaDiagnosticsModal({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <AdminModal title="تست پیشنهاد دسته" onClose={onClose} className="max-w-6xl">
+    <AdminModal title="تست پیشنهاد دسته" onClose={onClose} className="max-w-6xl" variant="modal">
       <div className="space-y-4">
         <div className="rounded-xl border border-brand-100 bg-brand-50/60 px-3.5 py-3 text-[11px] leading-6 text-brand-800">
           این ابزار فقط برای مدیران است و هیچ داده‌ای را ذخیره یا تغییر نمی‌دهد. یک متن نمونه وارد

@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 
 import { Button, Spinner } from "@/components/ui/button";
+import { TablerIcon } from "@/components/ui/icons";
 import { SvgIcon } from "@/components/ui/svg-icon";
 import { useToast } from "@/components/ui/toast";
 import { LoginRequiredSheet } from "@/features/auth/LoginRequiredSheet";
@@ -85,14 +86,17 @@ function PostMedia({ post }: { post: PostItem }) {
         <img
           src={image}
           alt={post.title}
-          className="relative mx-auto block max-h-[25vh] w-auto max-w-full object-contain"
+          className="relative mx-auto block max-h-[30vh] w-auto max-w-full object-contain sm:max-h-[55vh]"
         />
       </div>
     );
   }
   return (
-    <div className="flex aspect-[16/9] items-center justify-center rounded-2xl bg-gradient-to-br from-brand-700 via-slate-900 to-slate-800 text-4xl text-white/80">
-      <span aria-hidden>{post.type === "video" ? "▶" : "📰"}</span>
+    <div className="flex aspect-[16/9] items-center justify-center rounded-2xl bg-gradient-to-br from-brand-700 via-slate-900 to-slate-800 text-white/80">
+      <TablerIcon
+        name={post.type === "video" ? "player-play" : "news"}
+        className="h-10 w-10"
+      />
     </div>
   );
 }
@@ -171,7 +175,12 @@ export function PostDetailPage() {
     if (!post) return;
     const abstract =
       post.summary?.trim() || bodyText(post.body ?? "").trim().slice(0, 200);
-    const text = [post.title, abstract, "جزییات بیشتر در لینک زیر", shareUrl]
+    const text = [
+      post.title,
+      abstract,
+      "جزییات بیشتر در لینک زیر",
+      "https://eitaa.com/behbahanema",
+    ]
       .filter(Boolean)
       .join("\n");
     if (navigator.share) {
@@ -197,7 +206,7 @@ export function PostDetailPage() {
   if (error || !post) {
     return (
       <main className="mx-auto w-full max-w-3xl px-4 py-10 text-center">
-        <p className="text-4xl">📰</p>
+        <TablerIcon name="news" className="mx-auto h-10 w-10 text-slate-300" />
         <h1 className="mt-3 text-lg font-black text-slate-900">این پست پیدا نشد</h1>
         <p className="mt-2 text-sm text-slate-500">
           {error ? errorMessage(error) : "ممکن است حذف شده یا هنوز منتشر نشده باشد."}
@@ -248,7 +257,9 @@ export function PostDetailPage() {
           </span>
         </div>
 
-        <h1 className="text-xl font-black leading-8 text-slate-900">{post.title}</h1>
+        <h1 className="text-xl font-black leading-8 text-slate-900 sm:text-2xl sm:leading-10 lg:text-3xl lg:leading-[2.75rem]">
+          {post.title}
+        </h1>
 
         {post.summary && (
           <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-justify text-[13px] leading-6 text-amber-950 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-100">
@@ -259,13 +270,13 @@ export function PostDetailPage() {
         {post.body &&
           (isHtmlBody(post.body) ? (
             <div
-              className="rich-text text-sm leading-7 text-slate-600"
+              className="rich-text text-sm leading-7 text-slate-600 sm:text-[15px] sm:leading-8"
               dangerouslySetInnerHTML={{
                 __html: withSource(sanitizeHtml(post.body)),
               }}
             />
           ) : (
-            <p className="whitespace-pre-wrap text-sm leading-7 text-slate-600">
+            <p className="whitespace-pre-wrap text-sm leading-7 text-slate-600 sm:text-[15px] sm:leading-8">
               <a
                 href="https://eitaa.com/behbahanema"
                 target="_blank"
@@ -301,7 +312,7 @@ export function PostDetailPage() {
                 <li key={item.id}>
                   <Link
                     to={`/explore/${item.slug}`}
-                    className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline"
+                    className="text-xs font-bold text-brand-700 hover:text-brand-800 hover:underline sm:text-sm"
                   >
                     {item.title}
                   </Link>
@@ -325,7 +336,11 @@ export function PostDetailPage() {
                 />
               ) : (
                 <span aria-hidden className="text-xl">
-                  <SvgIcon icon={post.business.category?.icon} fallback="🏪" className="h-6 w-6" />
+                  <SvgIcon
+                    icon={post.business.category?.icon}
+                    fallbackIcon="building-store"
+                    className="h-6 w-6"
+                  />
                 </span>
               )}
             </div>
@@ -336,7 +351,10 @@ export function PostDetailPage() {
               </p>
               <p className="truncate text-[10px] text-slate-500">{post.business.address}</p>
             </div>
-            <span className="shrink-0 text-[10px] font-bold text-brand-700">مشاهده ←</span>
+            <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-bold text-brand-700">
+              مشاهده
+              <TablerIcon name="arrow-left" className="h-3 w-3" />
+            </span>
           </Link>
         )}
 
@@ -347,7 +365,7 @@ export function PostDetailPage() {
             loading={like.isPending}
             className="flex-1"
           >
-            <span aria-hidden>{post.is_liked ? "♥" : "♡"}</span>
+            <TablerIcon name="heart" filled={post.is_liked} className="h-4 w-4" />
             {fa(post.like_count)} لایک
           </Button>
           <Button variant="outline" onClick={() => void share()}>

@@ -5,7 +5,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button, Spinner } from "@/components/ui/button";
-import { FilterIcon, LocationIcon } from "@/components/ui/icons";
+import { FilterIcon, LocationIcon, TablerIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { api, apiWithMeta, errorMessage } from "@/lib/api";
@@ -67,8 +67,13 @@ function FilterChip({ label, onClear }: { label: string; onClear: () => void }) 
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 text-[11px] text-brand-700">
       {label}
-      <button type="button" aria-label={`حذف ${label}`} onClick={onClear} className="text-brand-500">
-        ×
+      <button
+        type="button"
+        aria-label={`حذف ${label}`}
+        onClick={onClear}
+        className="text-brand-500"
+      >
+        <TablerIcon name="x" className="h-3.5 w-3.5" />
       </button>
     </span>
   );
@@ -411,7 +416,7 @@ export function SearchPage() {
                 }}
                 className="absolute left-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
-                ×
+                <TablerIcon name="x" className="h-4 w-4" />
               </button>
             )}
           </div>
@@ -422,18 +427,18 @@ export function SearchPage() {
             type="button"
             onClick={openFilters}
             className={cn(
-              "flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] font-medium",
+              "flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] font-medium sm:text-xs",
               catParam ? "border-brand-200 bg-brand-50 text-brand-700" : "border-slate-200 text-slate-600",
             )}
           >
             <FilterIcon className="h-3.5 w-3.5" />
             فیلترها
-            {catParam ? " ●" : ""}
+            {catParam && <TablerIcon name="circle-dot" className="h-3 w-3 text-brand-600" />}
           </button>
           <button
             type="button"
             onClick={() => setSortOpen(true)}
-            className="shrink-0 rounded-full border border-slate-200 px-3 py-1.5 text-[11px] font-medium text-slate-600"
+            className="shrink-0 rounded-full border border-slate-200 px-3 py-1.5 text-[11px] font-medium text-slate-600 sm:text-xs"
           >
             {sortLabel}
           </button>
@@ -500,7 +505,7 @@ export function SearchPage() {
 
       {!qParam && !catParam && !subcatParam && (
         <section className="px-4 pt-4">
-          <p className="text-xs font-bold text-slate-500">جستجوهای پرطرفدار</p>
+          <p className="text-xs font-bold text-slate-500 sm:text-sm">جستجوهای پرطرفدار</p>
           <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {(trendingQuery.data?.items ?? []).map((term) => (
               <Link
@@ -516,7 +521,7 @@ export function SearchPage() {
       )}
 
       <section className="px-4 py-4">
-        <h1 className="mb-2 text-base font-black text-slate-900">
+        <h1 className="mb-2 text-base font-black text-slate-900 sm:text-lg">
           {qParam
             ? `نتایج جستجو برای «${qParam}»`
             : selectedCategory
@@ -531,7 +536,7 @@ export function SearchPage() {
                 markers={mapMarkers}
                 onMarkerClick={handleMapMarker}
                 onViewportChange={setViewport}
-                className="h-[55dvh]"
+                className="h-[55dvh] sm:h-[65dvh]"
                 zoom={camera?.zoom ?? DEFAULT_MAP_ZOOM}
               />
               {mapLoading && (
@@ -568,7 +573,7 @@ export function SearchPage() {
 
             {!loading && !error && items.length === 0 && (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
-                <p className="text-2xl">🔍</p>
+                <TablerIcon name="search" className="mx-auto h-8 w-8 text-slate-300" />
                 <p className="mt-3 text-sm font-bold text-slate-900">نتیجه‌ای پیدا نشد</p>
                 <p className="mt-1 text-xs leading-6 text-slate-500">
                   عبارت دیگری را امتحان کنید یا دسته‌بندی را تغییر دهید. محدودیت فاصله

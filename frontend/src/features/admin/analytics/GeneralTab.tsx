@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
+import { TablerIcon, type TablerIconName } from "@/components/ui/icons";
 import { toFa } from "@/lib/digits";
 import type { AnalyticsOverview } from "./types";
 import {
@@ -11,12 +12,7 @@ import {
   LineChart,
   type ChartSeries,
 } from "./charts";
-import {
-  FUNNEL_LABELS,
-  formatNumber,
-  roleEmoji,
-  shortDateLabel,
-} from "./analytics-utils";
+import { FUNNEL_LABELS, formatNumber, shortDateLabel } from "./analytics-utils";
 
 const ROLE_COLORS: Record<string, string> = {
   customer: "#10a56f",
@@ -56,7 +52,7 @@ function Widget({
   label: string;
   value: number;
   hint?: string;
-  icon: string;
+  icon: TablerIconName;
   tone?: string;
   href?: string;
 }) {
@@ -64,9 +60,7 @@ function Widget({
     <div className="h-full rounded-2xl border border-slate-200 bg-white p-3.5 transition-colors hover:border-brand-300">
       <div className="flex items-start justify-between gap-2">
         <p className="text-[11px] text-slate-400">{label}</p>
-        <span className="text-base" aria-hidden>
-          {icon}
-        </span>
+        <TablerIcon name={icon} className="h-4 w-4 text-slate-400" />
       </div>
       <p className={`mt-1 text-xl font-black ${tone}`}>{formatNumber(value)}</p>
       {hint && <p className="mt-1 text-[10px] text-slate-400">{hint}</p>}
@@ -98,26 +92,31 @@ export function GeneralTab({ data }: { data: AnalyticsOverview }) {
     values: item.counts as unknown as Record<string, number>,
   }));
   const roles = data.roles.map((item) => ({
-    label: `${roleEmoji(item.role)} ${item.label}`,
+    label: item.label,
     value: item.count,
     color: ROLE_COLORS[item.role] ?? "#94a3b8",
   }));
-  const pendingItems = [
+  const pendingItems: Array<{
+    label: string;
+    icon: TablerIconName;
+    values: Record<string, number>;
+    total: number;
+  }> = [
     {
       label: "کسب‌وکار",
-      icon: "🏪",
+      icon: "building-store",
       values: { count: data.pending.businesses },
       total: data.pending.businesses,
     },
     {
       label: "نظرات",
-      icon: "★",
+      icon: "star",
       values: { count: data.pending.reviews },
       total: data.pending.reviews,
     },
     {
       label: "استعلام بدون پیشنهاد",
-      icon: "⌕",
+      icon: "search",
       values: { count: data.pending.quotes },
       total: data.pending.quotes,
     },
@@ -130,7 +129,7 @@ export function GeneralTab({ data }: { data: AnalyticsOverview }) {
           label="کسب‌وکارها"
           value={data.widgets.businesses_total}
           hint={`${toFa(data.widgets.businesses_approved)} تأییدشده`}
-          icon="🏪"
+          icon="building-store"
           tone="text-brand-700"
           href="/admin/businesses"
         />
@@ -138,27 +137,27 @@ export function GeneralTab({ data }: { data: AnalyticsOverview }) {
           label="نظرات"
           value={data.widgets.reviews_total}
           hint="کل نظرات ثبت‌شده"
-          icon="★"
+          icon="star"
           href="/admin/reviews"
         />
         <Widget
           label="استعلام‌ها"
           value={data.widgets.quotes_total}
           hint="کل درخواست‌های قیمت"
-          icon="⌕"
+          icon="clipboard-list"
           href="/admin/quotes"
         />
         <Widget
           label="جستجوها"
           value={data.widgets.searches_total}
           hint="کل جستجوهای ثبت‌شده"
-          icon="🔎"
+          icon="search"
         />
         <Widget
           label="کاربران"
           value={data.widgets.users_total}
           hint="همه نقش‌ها"
-          icon="👥"
+          icon="users"
           href="/admin/users"
         />
         <Link
@@ -167,9 +166,7 @@ export function GeneralTab({ data }: { data: AnalyticsOverview }) {
         >
           <div className="flex items-start justify-between gap-2">
             <p className="text-[11px] text-amber-700">نیازمند اقدام</p>
-            <span className="text-base" aria-hidden>
-              🔔
-            </span>
+            <TablerIcon name="bell" className="h-4 w-4 text-amber-600" />
           </div>
           <p className="mt-1 text-xl font-black text-amber-700">{toFa(data.pending.total)}</p>
           <p className="mt-1 text-[10px] text-amber-700/70">
@@ -279,8 +276,12 @@ export function GeneralTab({ data }: { data: AnalyticsOverview }) {
           </div>
           <div className="mt-3 flex items-center justify-between rounded-xl border border-dashed border-slate-200 px-3 py-2">
             <span className="text-[10px] text-slate-500">برای تحلیل کامل عرضه و تقاضا</span>
-            <Link to="/admin/analytics?tab=market" className="text-[10px] font-bold text-brand-600">
-              بازار و تقاضا ←
+            <Link
+              to="/admin/analytics?tab=market"
+              className="inline-flex items-center gap-1 text-[10px] font-bold text-brand-600"
+            >
+              بازار و تقاضا
+              <TablerIcon name="arrow-left" className="h-3 w-3" />
             </Link>
           </div>
         </ChartCard>

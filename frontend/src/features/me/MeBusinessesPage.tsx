@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/button";
+import { TablerIcon } from "@/components/ui/icons";
 import { errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/query";
 import { formatRating } from "@/lib/format";
@@ -84,8 +85,9 @@ export default function MeBusinessesPage() {
               </p>
             )}
             <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
-              <span>
-                ⭐ {formatRating(business.rating_avg)} ({business.rating_count} نظر)
+              <span className="inline-flex items-center gap-1">
+                <TablerIcon name="star" filled className="h-3.5 w-3.5 text-amber-500" />
+                {formatRating(business.rating_avg)} ({business.rating_count} نظر)
               </span>
               <div className="flex items-center gap-3">
                 <Link to={`/me/businesses/${business.id}/hours`} className="text-brand-600">

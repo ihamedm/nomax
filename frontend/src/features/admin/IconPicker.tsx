@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
+import { TablerIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { SvgIcon } from "@/components/ui/svg-icon";
 import { useToast } from "@/components/ui/toast";
@@ -44,7 +45,7 @@ export function IconPicker({ value, onChange, label = "آیکن" }: IconPickerPr
       {label}
       <div className="flex items-center gap-2">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700">
-          <SvgIcon icon={value} className="h-6 w-6" fallback="؟" />
+          <SvgIcon icon={value} className="h-6 w-6" fallbackIcon="question-mark" />
         </span>
         <Button type="button" variant="outline" onClick={() => setOpen(true)}>
           انتخاب آیکن
@@ -174,7 +175,7 @@ function IconLibraryModal({
                     onClick={() => deleteIcon.mutate(icon.id)}
                     className="absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white text-[10px] text-slate-500 hover:border-rose-300 hover:text-rose-600"
                   >
-                    ×
+                    <TablerIcon name="x" className="h-3 w-3" />
                   </button>
                 </div>
               ))}

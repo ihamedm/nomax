@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 
 import { Input } from "@/components/ui/input";
+import { TablerIcon, type TablerIconName } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import { bodyText } from "@/lib/rich-text";
 import {
@@ -75,10 +76,10 @@ const CHECK_STYLE: Record<SeoCheckStatus, string> = {
   fail: "bg-rose-100 text-rose-700",
 };
 
-const CHECK_ICON: Record<SeoCheckStatus, string> = {
-  pass: "✓",
-  warn: "!",
-  fail: "✕",
+const CHECK_ICON: Record<SeoCheckStatus, TablerIconName> = {
+  pass: "check",
+  warn: "alert-triangle",
+  fail: "x",
 };
 
 export function PostSeoPanel({
@@ -246,7 +247,13 @@ export function PostSeoPanel({
                       : "bg-slate-100 text-slate-600",
                   )}
                 >
-                  {index === 0 && <span aria-hidden>★ </span>}
+                  {index === 0 && (
+                    <TablerIcon
+                      name="star"
+                      filled
+                      className="me-0.5 inline h-3 w-3 align-[-2px]"
+                    />
+                  )}
                   {keyword}
                 </span>
               ))}
@@ -270,7 +277,9 @@ export function PostSeoPanel({
                       CHECK_STYLE[check.status],
                     )}
                   >
-                    {CHECK_ICON[check.status]}
+                    {CHECK_ICON[check.status] && (
+                      <TablerIcon name={CHECK_ICON[check.status]} className="h-3 w-3" />
+                    )}
                   </span>
                   <div className="min-w-0">
                     <p className="text-[11px] font-medium text-slate-700">{check.label}</p>

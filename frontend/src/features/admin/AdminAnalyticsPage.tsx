@@ -1,6 +1,7 @@
 import { useSearchParams } from "react-router-dom";
 
 import { Spinner } from "@/components/ui/button";
+import { TablerIcon, type TablerIconName } from "@/components/ui/icons";
 import { errorMessage } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { useApi } from "@/lib/query";
@@ -20,13 +21,13 @@ import type {
 
 type Tab = "general" | "quotes" | "market" | "businesses" | "map" | "logs";
 
-const TABS: Array<{ value: Tab; label: string; icon: string }> = [
-  { value: "general", label: "عمومی", icon: "▦" },
-  { value: "quotes", label: "استعلام‌ها", icon: "⌕" },
-  { value: "market", label: "بازار و تقاضا", icon: "◔" },
-  { value: "businesses", label: "کسب‌وکارها", icon: "⌂" },
-  { value: "map", label: "نقشه", icon: "⌖" },
-  { value: "logs", label: "لاگ رویدادها", icon: "☷" },
+const TABS: Array<{ value: Tab; label: string; icon: TablerIconName }> = [
+  { value: "general", label: "عمومی", icon: "layout-dashboard" },
+  { value: "quotes", label: "استعلام‌ها", icon: "clipboard-list" },
+  { value: "market", label: "بازار و تقاضا", icon: "chart-pie" },
+  { value: "businesses", label: "کسب‌وکارها", icon: "building-store" },
+  { value: "map", label: "نقشه", icon: "map-pin" },
+  { value: "logs", label: "لاگ رویدادها", icon: "list-details" },
 ];
 
 export default function AdminAnalyticsPage() {
@@ -114,7 +115,7 @@ export default function AdminAnalyticsPage() {
                 : "text-slate-500 hover:bg-slate-50",
             )}
           >
-            <span aria-hidden>{item.icon}</span>
+            <TablerIcon name={item.icon} className="h-4 w-4" />
             {item.label}
           </button>
         ))}

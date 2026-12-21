@@ -377,14 +377,20 @@ export function BehbahanWeatherTile() {
 
   if (forecast.isError && !forecast.data) {
     return (
-      <div className="col-span-2 flex items-center justify-between gap-3 rounded-3xl bg-gradient-to-br from-emerald-900 via-emerald-800 to-slate-900 px-4 text-white">
-        <div>
-          <p className="text-sm font-black">هواشناسی بهبهان</p>
-          <p className="mt-1 text-[10px] text-emerald-100/70">
-            داده هواشناسی در دسترس نیست.
-          </p>
-        </div>
-        <WeatherGlyph code={3} className="h-10 w-10 opacity-40 sm:h-12 sm:w-12" />
+      <div className="col-span-2 flex flex-col items-center justify-center gap-1.5 rounded-3xl bg-gradient-to-br from-emerald-900 via-emerald-800 to-slate-900 px-4 text-center text-white">
+        <WeatherGlyph code={3} className="h-10 w-10 opacity-70" />
+        <p className="text-sm font-black">هواشناسی بهبهان</p>
+        <p className="text-[10px] text-emerald-100/70">
+          داده هواشناسی در دسترس نیست.
+        </p>
+        <button
+          type="button"
+          onClick={() => void forecast.refetch()}
+          disabled={forecast.isFetching}
+          className="mt-1 rounded-full bg-white/15 px-3 py-1 text-[10px] font-bold transition-colors hover:bg-white/25 disabled:opacity-50"
+        >
+          {forecast.isFetching ? "در حال دریافت…" : "تلاش دوباره"}
+        </button>
       </div>
     );
   }
@@ -414,7 +420,7 @@ export function BehbahanWeatherTile() {
 
         <div className="relative flex h-full min-w-0 flex-1 flex-col justify-between gap-1">
           <div className="flex w-full items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2 py-0.5 text-[9.5px] font-bold text-emerald-50">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2 py-0.5 text-[9.5px] font-bold text-emerald-50 sm:text-[11px]">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300" />
               هواشناسی بهبهان
             </span>
@@ -427,7 +433,7 @@ export function BehbahanWeatherTile() {
                 <span className="text-4xl font-black leading-none tabular-nums">
                   {fa(Math.round(data.temperature))}°
                 </span>
-                <span className="truncate text-[11px] font-bold text-emerald-50/90">
+                <span className="truncate text-[11px] font-bold text-emerald-50/90 sm:text-xs">
                   {sky.label}
                 </span>
               </div>
@@ -438,7 +444,7 @@ export function BehbahanWeatherTile() {
         <div className="relative flex shrink-0 flex-col items-center">
           <AqiGauge aqi={data.aqi} />
           <span
-            className="mt-0.5 max-w-[7.5rem] text-center text-[10px] font-black leading-4"
+            className="mt-0.5 max-w-[7.5rem] text-center text-[10px] font-black leading-4 sm:text-[11px]"
             style={{ color: band.color }}
           >
             {band.label}

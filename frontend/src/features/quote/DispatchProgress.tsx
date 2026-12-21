@@ -1,3 +1,4 @@
+import { TablerIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import { toFa } from "@/lib/digits";
 import type { QuoteDispatchSummary } from "./types";
@@ -88,7 +89,13 @@ function Stage({
               : "border-slate-200 bg-white text-slate-300",
         )}
       >
-        {done ? "✓" : active ? <span className="h-2 w-2 animate-pulse rounded-full bg-brand-500" /> : "•"}
+        {done ? (
+          <TablerIcon name="check" className="h-3.5 w-3.5" />
+        ) : active ? (
+          <span className="h-2 w-2 animate-pulse rounded-full bg-brand-500" />
+        ) : (
+          <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
+        )}
       </span>
       <span
         className={cn(

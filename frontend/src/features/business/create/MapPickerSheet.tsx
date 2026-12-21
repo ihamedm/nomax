@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button, Spinner } from "@/components/ui/button";
-import { SearchIcon } from "@/components/ui/icons";
+import { SearchIcon, TablerIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 import { api, errorMessage } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -476,7 +476,7 @@ export function MapPickerSheet({
               aria-label="پاک کردن جستجو"
               className="absolute left-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-slate-200 text-sm text-slate-500"
             >
-              ×
+              <TablerIcon name="x" className="h-4 w-4" />
             </button>
           )}
         </div>

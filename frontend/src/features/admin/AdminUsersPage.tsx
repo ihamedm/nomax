@@ -556,7 +556,6 @@ export function AdminUsersPage() {
         open={editing !== null}
         title={editing ? `ویرایش ${editing.full_name || formatPhone(editing.phone)}` : "ویرایش کاربر"}
         onClose={() => setEditing(null)}
-        className="mx-auto w-full max-w-3xl"
       >
         {editing && (
           <div className="space-y-5">
@@ -726,7 +725,6 @@ export function AdminUsersPage() {
         open={createOpen}
         title="ساخت کاربر جدید"
         onClose={() => setCreateOpen(false)}
-        className="mx-auto w-full max-w-3xl"
       >
         <div className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-2">

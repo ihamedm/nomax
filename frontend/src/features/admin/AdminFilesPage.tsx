@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
+import { TablerIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { api, errorMessage, type ApiError } from "@/lib/api";
@@ -152,12 +153,12 @@ export default function AdminFilesPage() {
             onClick={() => setPrefix(row.key)}
             className="inline-flex items-center gap-2 text-sm font-bold text-slate-900 hover:text-brand-600"
           >
-            <span aria-hidden>📁</span>
+            <TablerIcon name="folder" className="h-4 w-4 text-slate-400" />
             {row.name}
           </button>
         ) : (
           <span className="inline-flex items-center gap-2 text-sm text-slate-800">
-            <span aria-hidden>📄</span>
+            <TablerIcon name="file-text" className="h-4 w-4 text-slate-400" />
             {row.name}
           </span>
         ),

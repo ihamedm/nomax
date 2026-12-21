@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { SvgIcon } from "@/components/ui/svg-icon";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button, Spinner } from "@/components/ui/button";
-import { Icon } from "@/components/ui/icons";
+import { Icon, TablerIcon } from "@/components/ui/icons";
 import { RatingStars } from "@/components/ui/stars";
 import { useToast } from "@/components/ui/toast";
 import { api, errorMessage } from "@/lib/api";
@@ -588,7 +588,7 @@ export function BusinessDetailPage() {
     NAVIGATION_APPS.find((item) => item.value === navigationApp)?.label ?? "نشان";
 
   return (
-    <main className="mx-auto min-h-[100dvh] w-full max-w-3xl pb-16">
+    <main className="mx-auto min-h-[100dvh] w-full max-w-4xl pb-16">
       {loading && (
         <div className="flex justify-center py-24 text-brand-600">
           <Spinner />
@@ -715,9 +715,7 @@ export function BusinessDetailPage() {
                   aria-label="مشاهده نظرات کاربران"
                   className="inline-flex items-center gap-1.5 font-bold text-slate-800 transition-colors hover:text-brand-600"
                 >
-                  <span className="text-amber-500" aria-hidden>
-                    ★
-                  </span>
+                  <TablerIcon name="star" filled className="h-4 w-4 text-amber-500" />
                   {business.rating_count > 0
                     ? formatRating(business.rating_avg)
                     : "بدون امتیاز"}
@@ -1062,8 +1060,9 @@ export function BusinessDetailPage() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-sm font-bold text-slate-900">نظرات کاربران</h2>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  ★ {formatRating(business.rating_avg)} از {fa(business.rating_count)} نظر تأییدشده
+                <p className="mt-1 flex items-center gap-1 text-[11px] text-slate-500">
+                  <TablerIcon name="star" filled className="h-3.5 w-3.5 text-amber-500" />
+                  {formatRating(business.rating_avg)} از {fa(business.rating_count)} نظر تأییدشده
                 </p>
               </div>
               {!business.is_owner &&

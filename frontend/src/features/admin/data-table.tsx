@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { Button, Spinner } from "@/components/ui/button";
+import { TablerIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import { fa } from "@/lib/format";
 
@@ -107,9 +108,16 @@ export function DataTable<T>({
                           className="inline-flex items-center gap-1 transition-colors hover:text-slate-700"
                         >
                           {column.header}
-                          <span aria-hidden>
-                            {sortKey === column.key ? (sortDirection === "asc" ? "↑" : "↓") : "↕"}
-                          </span>
+                          <TablerIcon
+                            name={
+                              sortKey === column.key
+                                ? sortDirection === "asc"
+                                  ? "arrow-up"
+                                  : "arrow-down"
+                                : "arrows-sort"
+                            }
+                            className="h-3.5 w-3.5"
+                          />
                         </button>
                       ) : (
                         column.header

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { TablerIcon, type TablerIconName } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import { toFa } from "@/lib/digits";
 import { formatDuration, formatNumber } from "./analytics-utils";
@@ -211,7 +212,12 @@ export function HorizontalBars({
   series,
   labelWidth = 100,
 }: {
-  items: Array<{ label: string; icon?: string; values: Record<string, number>; total?: number }>;
+  items: Array<{
+    label: string;
+    icon?: TablerIconName;
+    values: Record<string, number>;
+    total?: number;
+  }>;
   series: ChartSeries[];
   labelWidth?: number;
 }) {
@@ -226,9 +232,9 @@ export function HorizontalBars({
             className="grid items-center gap-2"
             style={{ gridTemplateColumns: `${labelWidth}px 1fr 42px` }}
           >
-            <span className="truncate text-[10px] text-slate-600" title={item.label}>
-              {item.icon ? `${item.icon} ` : ""}
-              {item.label}
+            <span className="flex min-w-0 items-center gap-1 text-[10px] text-slate-600" title={item.label}>
+              {item.icon && <TablerIcon name={item.icon} className="h-3.5 w-3.5" />}
+              <span className="truncate">{item.label}</span>
             </span>
             <div className="flex flex-col gap-1">
               {series.map((s) => {

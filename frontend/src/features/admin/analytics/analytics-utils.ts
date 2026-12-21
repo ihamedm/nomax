@@ -2,13 +2,6 @@ import { toFa } from "@/lib/digits";
 import { formatJalali } from "@/lib/jalali";
 import type { MarketStatus } from "./types";
 
-const ROLE_EMOJI: Record<string, string> = {
-  customer: "👤",
-  owner: "🏪",
-  admin: "🛡️",
-  superadmin: "👑",
-};
-
 const STATUS_META: Record<
   MarketStatus,
   { label: string; tone: string; className: string }
@@ -21,10 +14,6 @@ const STATUS_META: Record<
   surplus: { label: "عرضه مازاد", tone: "sky", className: "bg-sky-50 text-sky-700" },
   balanced: { label: "متعادل", tone: "brand", className: "bg-brand-50 text-brand-700" },
 };
-
-export function roleEmoji(role: string): string {
-  return ROLE_EMOJI[role] ?? "👤";
-}
 
 export function marketStatusMeta(status: MarketStatus) {
   return STATUS_META[status] ?? STATUS_META.empty;

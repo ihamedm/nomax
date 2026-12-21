@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Button, Spinner } from "@/components/ui/button";
+import { TablerIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { api, errorMessage } from "@/lib/api";
@@ -820,11 +821,12 @@ export function AdminBusinessWizard({
                       onClick={() => removePhoto(index)}
                       className="absolute left-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-slate-900/70 text-white hover:bg-rose-600"
                     >
-                      ×
+                      <TablerIcon name="x" className="h-3.5 w-3.5" />
                     </button>
                     {photo.isMain ? (
-                      <span className="absolute inset-x-1 bottom-1 rounded bg-brand-600/90 py-0.5 text-center text-[9px] font-bold text-white">
-                        ★ اصلی
+                      <span className="absolute inset-x-1 bottom-1 flex items-center justify-center gap-0.5 rounded bg-brand-600/90 py-0.5 text-center text-[9px] font-bold text-white">
+                        <TablerIcon name="star" filled className="h-2.5 w-2.5" />
+                        اصلی
                       </span>
                     ) : (
                       <button
@@ -979,7 +981,7 @@ export function AdminBusinessWizard({
                         aria-label={`حذف ${tag}`}
                         onClick={() => patch({ tags: state.tags.filter((item) => item !== tag) })}
                       >
-                        ×
+                        <TablerIcon name="x" className="h-3.5 w-3.5" />
                       </button>
                     </span>
                   ))}

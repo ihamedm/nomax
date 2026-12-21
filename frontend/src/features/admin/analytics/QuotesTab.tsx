@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { TablerIcon, type TablerIconName } from "@/components/ui/icons";
 import { toFa } from "@/lib/digits";
 import type { QuoteAnalytics } from "./types";
 import { ChartCard, DonutChart, TimingBars } from "./charts";
@@ -20,16 +21,14 @@ function QuoteWidget({
   label: string;
   value: string | number;
   hint?: string;
-  icon: string;
+  icon: TablerIconName;
   tone?: string;
 }) {
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
       <div className="flex items-start justify-between gap-2">
         <p className="text-[11px] text-slate-400">{label}</p>
-        <span className="text-base" aria-hidden>
-          {icon}
-        </span>
+        <TablerIcon name={icon} className="h-4 w-4 text-slate-400" />
       </div>
       <p className={`mt-1 text-xl font-black ${tone}`}>{value}</p>
       {hint && <p className="mt-1 text-[10px] text-slate-400">{hint}</p>}
@@ -58,42 +57,42 @@ export function QuotesTab({ data }: { data: QuoteAnalytics }) {
           label="کل استعلام‌ها"
           value={formatNumber(w.total)}
           hint={`${toFa(w.active)} فعال`}
-          icon="⌕"
+          icon="search"
           tone="text-slate-900"
         />
         <QuoteWidget
           label="پذیرفته‌شده"
           value={formatNumber(w.accepted)}
           hint={`${toFa(w.choice_rate)}٪ نرخ انتخاب`}
-          icon="✓"
+          icon="circle-check"
           tone="text-brand-700"
         />
         <QuoteWidget
           label="پیشنهادها"
           value={formatNumber(w.offers_total)}
           hint={`${toFa(w.pending_offers)} در انتظار`}
-          icon="✉"
+          icon="mail"
           tone="text-sky-700"
         />
         <QuoteWidget
           label="نرخ پاسخ مالکان"
           value={`${toFa(w.response_rate)}٪`}
           hint={`${toFa(w.responded_requests)} استعلام پاسخ داده‌شده`}
-          icon="💬"
+          icon="message"
           tone="text-amber-700"
         />
         <QuoteWidget
           label="میانگین اولین پیشنهاد"
           value={formatDuration(w.avg_offer_seconds)}
           hint="از ثبت درخواست"
-          icon="⏱"
+          icon="clock"
           tone="text-slate-900"
         />
         <QuoteWidget
           label="میانگین انتخاب مشتری"
           value={formatDuration(w.avg_choice_seconds)}
           hint={`${toFa(w.chosen_quotes)} استعلام موفق`}
-          icon="🏁"
+          icon="flag"
           tone="text-brand-700"
         />
       </div>

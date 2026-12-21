@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/button";
+import { TablerIcon } from "@/components/ui/icons";
 import {
   NOTIFICATIONS_KEY,
   type AppNotification,
@@ -140,10 +141,11 @@ export default function MeNotificationsPage() {
               {actionUrl ? (
                 <button
                   type="button"
-                  className="text-xs font-medium text-brand-600"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-brand-600"
                   onClick={() => void openNotification(item)}
                 >
-                  {actionLabel(item)} ←
+                  {actionLabel(item)}
+                  <TablerIcon name="arrow-left" className="h-3.5 w-3.5" />
                 </button>
               ) : (
                 <span />

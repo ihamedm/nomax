@@ -39,7 +39,11 @@ export function BottomSheet({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end" role="dialog" aria-modal>
+    <div
+      className="fixed inset-0 z-50 flex flex-col justify-end sm:flex-row sm:items-stretch sm:justify-end"
+      role="dialog"
+      aria-modal
+    >
       <button
         type="button"
         aria-label="بستن"
@@ -48,18 +52,19 @@ export function BottomSheet({
       />
       <div
         className={cn(
-          "relative max-h-[88dvh] animate-sheet-in overflow-y-auto rounded-t-3xl bg-white shadow-sheet",
+          "relative max-h-[88dvh] w-full animate-sheet-in overflow-y-auto rounded-t-3xl bg-white shadow-sheet",
+          "sm:h-full sm:max-h-none sm:max-w-2xl sm:animate-none sm:rounded-none sm:rounded-r-3xl sm:shadow-2xl",
           !flush && "safe-bottom",
           className,
         )}
       >
         <div className="sticky top-0 z-10 flex items-center justify-between bg-white/95 px-5 pb-3 pt-3 backdrop-blur">
-          <span className="mx-auto absolute inset-x-0 top-2 h-1.5 w-10 rounded-full bg-slate-200" />
-          <h2 className="pt-4 text-base font-bold text-slate-900">{title}</h2>
+          <span className="mx-auto absolute inset-x-0 top-2 h-1.5 w-10 rounded-full bg-slate-200 sm:hidden" />
+          <h2 className="pt-4 text-base font-bold text-slate-900 sm:pt-0">{title}</h2>
           <button
             type="button"
             onClick={onClose}
-            className="pt-4 text-sm text-slate-500 hover:text-slate-800"
+            className="pt-4 text-sm text-slate-500 hover:text-slate-800 sm:pt-0"
           >
             بستن
           </button>

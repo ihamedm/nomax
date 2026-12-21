@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { SvgIcon } from "@/components/ui/svg-icon";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button, Spinner } from "@/components/ui/button";
+import { TablerIcon } from "@/components/ui/icons";
 import { ConfirmSheet } from "@/components/ui/confirm-sheet";
 import { useToast } from "@/components/ui/toast";
 import { api, errorMessage } from "@/lib/api";
@@ -420,8 +421,12 @@ export function OwnerQuotesPage() {
                 : "پس از انتخاب پیشنهاد شما توسط مشتری، اطلاعات تماس او در این بخش نمایش داده می‌شود."}
           </p>
           {scope === "new" && (
-            <Link to="/me/businesses" className="mt-4 inline-block text-xs font-bold text-brand-600">
-              مشاهده کسب‌وکارهای من ←
+            <Link
+              to="/me/businesses"
+              className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-brand-600"
+            >
+              مشاهده کسب‌وکارهای من
+              <TablerIcon name="arrow-left" className="h-3.5 w-3.5" />
             </Link>
           )}
         </div>

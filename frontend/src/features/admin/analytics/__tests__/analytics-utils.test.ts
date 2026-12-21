@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   formatDuration,
   marketStatusMeta,
-  roleEmoji,
   shortDateLabel,
 } from "../analytics-utils";
 
@@ -29,10 +28,8 @@ describe("market status", () => {
   });
 });
 
-describe("role and date labels", () => {
-  it("returns role emoji and a Persian short date", () => {
-    expect(roleEmoji("owner")).toBe("🏪");
-    expect(roleEmoji("unknown")).toBe("👤");
+describe("date labels", () => {
+  it("formats a Persian short date", () => {
     expect(shortDateLabel("2026-10-31")).not.toBe("");
   });
 });

@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
+import { tablerIconSvg } from "@/components/ui/icons";
 import { ConfirmSheet } from "@/components/ui/confirm-sheet";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
@@ -35,7 +36,13 @@ interface CategoryRow {
   subcategories: SubcategoryRow[];
 }
 
-const EMPTY_CATEGORY = { name: "", slug: "", icon: "❓", sort_order: 0, is_active: true };
+const EMPTY_CATEGORY = {
+  name: "",
+  slug: "",
+  icon: tablerIconSvg("question-mark"),
+  sort_order: 0,
+  is_active: true,
+};
 
 export default function AdminCategoriesPage() {
   const toast = useToast();

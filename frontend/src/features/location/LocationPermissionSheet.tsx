@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
+import { TablerIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 import { getCurrentPosition } from "@/lib/geolocation";
 import {
@@ -110,9 +111,9 @@ export function LocationPermissionSheet() {
         <div className="rounded-2xl border border-brand-200 bg-brand-50 p-4 text-center">
           <span
             aria-hidden
-            className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-2xl shadow-xs"
+            className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-brand-600 shadow-xs"
           >
-            📍
+            <TablerIcon name="map-pin" className="h-6 w-6" />
           </span>
           <p className="mt-3 text-sm font-bold text-slate-900">موقعیت خود را به ما بدهید</p>
           <p className="mt-2 text-xs leading-6 text-slate-600">

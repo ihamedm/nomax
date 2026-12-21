@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 
 import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { TablerIcon } from "@/components/ui/icons";
 import { loginPath } from "@/lib/auth-redirect";
 
 interface LoginRequiredSheetProps {
@@ -29,9 +30,9 @@ export function LoginRequiredSheet({
         <div className="rounded-2xl border border-brand-200 bg-brand-50 p-4 text-center">
           <span
             aria-hidden
-            className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-2xl shadow-xs"
+            className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-brand-600 shadow-xs"
           >
-            🔐
+            <TablerIcon name="lock" className="h-6 w-6" />
           </span>
           <p className="mt-3 text-sm font-bold text-slate-900">برای ادامه وارد شوید</p>
           <p className="mt-2 text-xs leading-6 text-slate-600">{description}</p>

@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { SvgIcon } from "@/components/ui/svg-icon";
 import { Button, Spinner } from "@/components/ui/button";
+import { TablerIcon } from "@/components/ui/icons";
 import { errorMessage } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { toFa } from "@/lib/digits";
@@ -122,9 +123,10 @@ function ActiveQuoteCard({ quote }: { quote: Quote }) {
             </p>
             <Link
               to={`/quote/mine/${quote.id}`}
-              className="text-[11px] font-black text-brand-700"
+              className="inline-flex items-center gap-0.5 text-[11px] font-black text-brand-700"
             >
-              مقایسه پیشنهادها ←
+              مقایسه پیشنهادها
+              <TablerIcon name="arrow-left" className="h-3 w-3" />
             </Link>
           </div>
         )}

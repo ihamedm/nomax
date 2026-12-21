@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
+import { TablerIcon, type TablerIconName } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import { fa, formatPhone, permissionLabel, ROLE_LABELS } from "@/lib/format";
 import { formatRelative } from "@/lib/jalali";
@@ -16,7 +17,7 @@ import {
   LineChart,
   type ChartSeries,
 } from "./analytics/charts";
-import { formatNumber, roleEmoji, shortDateLabel } from "./analytics/analytics-utils";
+import { formatNumber, shortDateLabel } from "./analytics/analytics-utils";
 
 /* ------------------------------------------------------------------ types */
 
@@ -75,7 +76,7 @@ interface DashboardData {
 interface Shortcut {
   to: string;
   title: string;
-  icon: string;
+  icon: TablerIconName;
   permission: string | null;
   superadminOnly?: boolean;
 }
@@ -102,33 +103,40 @@ const QUEUE_TONES: Record<string, { ring: string; chip: string; text: string }> 
   brand: { ring: "hover:border-brand-300", chip: "bg-brand-50 text-brand-700", text: "text-brand-600" },
 };
 
-const ACTIVITY_ICONS: Record<string, string> = {
-  search: "🔍",
-  user_registered: "👤",
-  business_created: "🏪",
-  review_created: "⭐",
-  quote_requested: "📋",
-  quote_offer: "💬",
-  quote_seen: "👀",
-  quote_chosen: "🤝",
+const ACTIVITY_ICONS: Record<string, TablerIconName> = {
+  search: "search",
+  user_registered: "user-plus",
+  business_created: "building-store",
+  review_created: "star",
+  quote_requested: "clipboard-list",
+  quote_offer: "message",
+  quote_seen: "eye",
+  quote_chosen: "heart-handshake",
+};
+
+const ROLE_ICONS: Record<string, TablerIconName> = {
+  customer: "user",
+  owner: "building-store",
+  admin: "shield",
+  superadmin: "crown",
 };
 
 const SHORTCUTS: Shortcut[] = [
-  { to: "/admin/businesses", title: "کسب‌وکارها", icon: "🏪", permission: "business.read" },
-  { to: "/admin/reviews", title: "نظرات", icon: "⭐", permission: "review.read" },
-  { to: "/admin/quotes", title: "استعلام‌ها", icon: "📋", permission: "quote.read" },
-  { to: "/admin/categories", title: "دسته‌بندی‌ها", icon: "🗂", permission: "category.read" },
-  { to: "/admin/tags", title: "برچسب‌ها", icon: "🏷", permission: "category.read" },
-  { to: "/admin/ads", title: "بنرها", icon: "🖼", permission: "ad.manage" },
-  { to: "/admin/posts", title: "اکسپلور", icon: "📰", permission: "post.read" },
-  { to: "/admin/analytics", title: "تحلیل بازار", icon: "📈", permission: "stats.read" },
-  { to: "/admin/notifications", title: "اعلان‌ها", icon: "🔔", permission: "notification.manage" },
-  { to: "/admin/settings", title: "تنظیمات", icon: "⚙️", permission: "admin.settings.manage" },
-  { to: "/admin/cache", title: "کش‌ها", icon: "⚡", permission: "admin.settings.manage" },
-  { to: "/admin/files", title: "فایل‌ها", icon: "📦", permission: "storage.manage" },
-  { to: "/admin/users", title: "کاربران", icon: "👥", permission: null, superadminOnly: true },
-  { to: "/admin/backups", title: "پشتیبان", icon: "💾", permission: null, superadminOnly: true },
-  { to: "/admin/data", title: "مدل داده", icon: "🗄", permission: null, superadminOnly: true },
+  { to: "/admin/businesses", title: "کسب‌وکارها", icon: "building-store", permission: "business.read" },
+  { to: "/admin/reviews", title: "نظرات", icon: "star", permission: "review.read" },
+  { to: "/admin/quotes", title: "استعلام‌ها", icon: "clipboard-list", permission: "quote.read" },
+  { to: "/admin/categories", title: "دسته‌بندی‌ها", icon: "category", permission: "category.read" },
+  { to: "/admin/tags", title: "برچسب‌ها", icon: "tag", permission: "category.read" },
+  { to: "/admin/ads", title: "بنرها", icon: "ad-2", permission: "ad.manage" },
+  { to: "/admin/posts", title: "اکسپلور", icon: "news", permission: "post.read" },
+  { to: "/admin/analytics", title: "تحلیل بازار", icon: "chart-pie", permission: "stats.read" },
+  { to: "/admin/notifications", title: "اعلان‌ها", icon: "bell", permission: "notification.manage" },
+  { to: "/admin/settings", title: "تنظیمات", icon: "settings", permission: "admin.settings.manage" },
+  { to: "/admin/cache", title: "کش‌ها", icon: "bolt", permission: "admin.settings.manage" },
+  { to: "/admin/files", title: "فایل‌ها", icon: "folder", permission: "storage.manage" },
+  { to: "/admin/users", title: "کاربران", icon: "users", permission: null, superadminOnly: true },
+  { to: "/admin/backups", title: "پشتیبان", icon: "archive", permission: null, superadminOnly: true },
+  { to: "/admin/data", title: "مدل داده", icon: "database", permission: null, superadminOnly: true },
 ];
 
 /* ------------------------------------------------------------- components */
@@ -161,7 +169,12 @@ function Delta({ value }: { value: number | null }) {
         !zero && value < 0 && "bg-rose-50 text-rose-600",
       )}
     >
-      {!zero && <span aria-hidden>{value > 0 ? "▲" : "▼"}</span>}
+      {!zero && (
+        <TablerIcon
+          name={value > 0 ? "trending-up" : "trending-down"}
+          className="h-3 w-3"
+        />
+      )}
       {faDecimal(Math.abs(value))}٪
     </span>
   );
@@ -211,7 +224,7 @@ function StatCard({
   sparkline,
   sparkColor,
 }: {
-  icon: string;
+  icon: TablerIconName;
   label: string;
   value: number;
   stats: Array<{ label: string; value: string; tone?: string }>;
@@ -224,8 +237,8 @@ function StatCard({
     <div className="rounded-2xl border border-slate-200 bg-white p-3.5 transition-shadow hover:shadow-xs">
       <div className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-slate-500">
-          <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-lg text-xs", accent)}>
-            {icon}
+          <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-lg", accent)}>
+            <TablerIcon name={icon} className="h-3.5 w-3.5" />
           </span>
           <span className="truncate">{label}</span>
         </span>
@@ -271,7 +284,7 @@ function QueueTile({ item }: { item: QueueItem }) {
           {empty ? "صف خالی است" : "نیازمند بررسی"}
         </span>
       </span>
-      <span className="text-[10px] text-slate-300">←</span>
+      <TablerIcon name="arrow-left" className="h-4 w-4 text-slate-300" />
     </Link>
   );
 }
@@ -289,8 +302,11 @@ function ActivityFeed({ items }: { items: ActivityItem[] }) {
         <ol className="space-y-3">
           {items.map((item) => (
             <li key={item.id} className="flex items-start gap-2.5">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-slate-50 text-xs">
-                {ACTIVITY_ICONS[item.type] ?? "•"}
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-slate-50 text-slate-500">
+                <TablerIcon
+                  name={ACTIVITY_ICONS[item.type] ?? "question-mark"}
+                  className="h-3.5 w-3.5"
+                />
               </span>
               <div className="min-w-0 flex-1 border-b border-dashed border-slate-100 pb-2.5 last:border-0">
                 <p className="truncate text-[11px] font-medium text-slate-700">{item.title}</p>
@@ -401,9 +417,10 @@ export function AdminHomePage() {
             {(isSuper || user.permissions.includes("stats.read")) && (
               <Link
                 to="/admin/analytics"
-                className="rounded-full bg-white px-3 py-1.5 text-[10px] font-bold text-brand-700 hover:bg-white/90"
+                className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[10px] font-bold text-brand-700 hover:bg-white/90"
               >
-                گزارش کامل ←
+                گزارش کامل
+                <TablerIcon name="arrow-left" className="h-3 w-3" />
               </Link>
             )}
           </div>
@@ -426,7 +443,7 @@ export function AdminHomePage() {
       {stats && (
         <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3 xl:grid-cols-5">
           <StatCard
-            icon="🏪"
+            icon="building-store"
             label="کسب‌وکارها"
             value={stats.businesses.total}
             stats={[
@@ -439,7 +456,7 @@ export function AdminHomePage() {
             sparkColor="#10b981"
           />
           <StatCard
-            icon="👥"
+            icon="users"
             label="کاربران"
             value={stats.users.total}
             stats={[
@@ -452,7 +469,7 @@ export function AdminHomePage() {
             sparkColor="#6366f1"
           />
           <StatCard
-            icon="⭐"
+            icon="star"
             label="نظرات"
             value={stats.reviews.total}
             stats={[
@@ -465,7 +482,7 @@ export function AdminHomePage() {
             sparkColor="#f59e0b"
           />
           <StatCard
-            icon="📋"
+            icon="clipboard-list"
             label="استعلام‌ها"
             value={stats.quotes.total}
             stats={[
@@ -478,7 +495,7 @@ export function AdminHomePage() {
             sparkColor="#0ea5e9"
           />
           <StatCard
-            icon="🔍"
+            icon="search"
             label="جستجوها"
             value={stats.searches.total}
             stats={[
@@ -624,7 +641,11 @@ export function AdminHomePage() {
                       <div key={row.role}>
                         <div className="flex items-center justify-between text-[11px]">
                           <span className="text-slate-600">
-                            {roleEmoji(row.role)} {row.label}
+                            <TablerIcon
+                              name={ROLE_ICONS[row.role] ?? "user"}
+                              className="inline h-3.5 w-3.5 align-[-2px]"
+                            />{" "}
+                            {row.label}
                           </span>
                           <span className="flex items-baseline gap-1 font-bold text-slate-800">
                             {formatNumber(row.count)}
@@ -664,7 +685,7 @@ export function AdminHomePage() {
               to={item.to}
               className="group flex flex-col items-center gap-1.5 rounded-xl border border-slate-200 px-2 py-3 text-center transition-colors hover:border-brand-300 hover:bg-brand-50/40"
             >
-              <span className="text-base">{item.icon}</span>
+              <TablerIcon name={item.icon} className="h-5 w-5 text-slate-500 group-hover:text-brand-700" />
               <span className="text-[10px] font-medium text-slate-600 group-hover:text-brand-700">
                 {item.title}
               </span>

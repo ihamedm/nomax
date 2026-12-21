@@ -1,5 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
+import { TablerIcon } from "@/components/ui/icons";
+
 interface ErrorBoundaryState {
   error: Error | null;
 }
@@ -21,7 +23,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, ErrorBound
 
     return (
       <main className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-slate-50 px-6 text-center">
-        <div className="text-4xl">⚠️</div>
+        <TablerIcon name="alert-triangle" className="h-10 w-10 text-amber-500" />
         <h1 className="text-lg font-bold text-slate-900">مشکلی پیش آمد</h1>
         <p className="max-w-sm text-sm leading-6 text-slate-500">
           صفحه به‌درستی بارگذاری نشد. یک‌بار دیگر تلاش کنید؛ اگر تکرار شد با پشتیبانی

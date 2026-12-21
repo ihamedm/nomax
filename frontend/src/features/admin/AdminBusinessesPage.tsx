@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
+import { TablerIcon } from "@/components/ui/icons";
 import { SvgIcon } from "@/components/ui/svg-icon";
 import { ConfirmSheet } from "@/components/ui/confirm-sheet";
 import { Input } from "@/components/ui/input";
@@ -408,7 +409,11 @@ export default function AdminBusinessesPage() {
                 loading="lazy"
               />
             ) : (
-              <SvgIcon icon={business.category?.icon} fallback="🏪" className="h-6 w-6" />
+              <SvgIcon
+                icon={business.category?.icon}
+                fallbackIcon="building-store"
+                className="h-6 w-6"
+              />
             )}
           </div>
           <div className="min-w-0">
@@ -690,7 +695,11 @@ export default function AdminBusinessesPage() {
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <SvgIcon icon={detail.category?.icon} fallback="🏪" className="h-6 w-6" />
+                <SvgIcon
+                  icon={detail.category?.icon}
+                  fallbackIcon="building-store"
+                  className="h-6 w-6"
+                />
               )}
             </div>
             <div className="min-w-0">
@@ -748,7 +757,7 @@ export default function AdminBusinessesPage() {
                     <span className="text-amber-700/70 line-through">
                       {changeValue(field, change.from)}
                     </span>
-                    <span aria-hidden>→</span>
+                    <TablerIcon name="arrow-left" className="h-3.5 w-3.5 text-amber-600" />
                     <span className="font-medium">{changeValue(field, change.to)}</span>
                   </li>
                 ))}

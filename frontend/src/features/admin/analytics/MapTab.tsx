@@ -111,7 +111,7 @@ export function MapTab({ data }: { data: AnalyticsMapData }) {
           id: `urgent:${quote.id}`,
           lat: quote.lat,
           lng: quote.lng,
-          title: `⚡ ${quote.title}`,
+          title: `فوری: ${quote.title}`,
           subtitle: `${quote.category_name} · درخواست فوری`,
           color: COLORS.urgent,
           zIndexOffset: 2000,

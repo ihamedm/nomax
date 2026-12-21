@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { SvgIcon } from "@/components/ui/svg-icon";
 import { Button, Spinner } from "@/components/ui/button";
+import { TablerIcon } from "@/components/ui/icons";
 import { ConfirmSheet } from "@/components/ui/confirm-sheet";
 import { RatingStars } from "@/components/ui/stars";
 import { useToast } from "@/components/ui/toast";
@@ -52,7 +53,11 @@ function OfferCard({
             {business?.profile_image_url ? (
               <img src={business.profile_image_url} alt="" className="h-full w-full object-cover" />
             ) : (
-              <SvgIcon icon={business?.category?.icon} fallback="🏪" className="h-5 w-5" />
+              <SvgIcon
+                icon={business?.category?.icon}
+                fallbackIcon="building-store"
+                className="h-5 w-5"
+              />
             )}
           </span>
           <div className="min-w-0">
@@ -202,8 +207,12 @@ export default function QuoteDetailPage() {
   return (
     <main className="mx-auto w-full max-w-xl space-y-4 px-4 py-4">
       <div className="flex items-center justify-between gap-2">
-        <Link to="/quote/mine" className="text-xs font-bold text-brand-600">
-          ← بازگشت به درخواست‌ها
+        <Link
+          to="/quote/mine"
+          className="inline-flex items-center gap-1 text-xs font-bold text-brand-600"
+        >
+          <TablerIcon name="arrow-right" className="h-3.5 w-3.5" />
+          بازگشت به درخواست‌ها
         </Link>
         <Badge tone={QUOTE_STATUS_TONES[quote.status] ?? "slate"}>
           {QUOTE_STATUS_LABELS[quote.status] ?? quote.status}

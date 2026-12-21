@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
+import { TablerIcon } from "@/components/ui/icons";
 import { SvgIcon } from "@/components/ui/svg-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -468,6 +469,7 @@ export default function AdminQuotesPage() {
         <AdminModal
           title="جزئیات استعلام"
           className="max-w-4xl"
+          variant="modal"
           onClose={() => {
             setSelected(null);
             setCancelOpen(false);
@@ -630,7 +632,7 @@ export default function AdminQuotesPage() {
                                   className="h-full w-full object-cover"
                                 />
                               ) : (
-                                <span aria-hidden>🏪</span>
+                                <TablerIcon name="building-store" className="h-4 w-4 text-slate-500" />
                               )}
                             </span>
                             <div className="min-w-0">

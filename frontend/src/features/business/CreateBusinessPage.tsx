@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
 import { Button, Spinner } from "@/components/ui/button";
+import { TablerIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { api, ApiError, errorMessage } from "@/lib/api";
@@ -642,15 +643,20 @@ export default function CreateBusinessPage({
                 checked={data.is24h}
                 onChange={(event) => patch({ is24h: event.target.checked })}
               />
-              <span className="text-xs leading-6 text-slate-700">
-                ⚡ کسب‌وکار من ۲۴ ساعته است (آماده‌ی خدمات اورژانسی)
+              <span className="flex items-start gap-1.5 text-xs leading-6 text-slate-700">
+                <TablerIcon name="bolt" className="mt-1 h-3.5 w-3.5 shrink-0 text-amber-500" />
+                کسب‌وکار من ۲۴ ساعته است (آماده‌ی خدمات اورژانسی)
               </span>
             </label>
 
             {data.is24h && (
               <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-6 text-amber-800">
-                <b>توجه:</b> پس از تأیید مدیر، برچسب <b>⚡ اورژانسی</b> می‌گیرید و باید در هر ساعت
-                پاسخگو باشید. در صورت گزارش خلاف، برچسب حذف می‌شود.
+                <b>توجه:</b> پس از تأیید مدیر، برچسب{" "}
+                <b className="inline-flex items-center gap-0.5 align-[-2px]">
+                  <TablerIcon name="bolt" className="h-3 w-3" />
+                  اورژانسی
+                </b>{" "}
+                می‌گیرید و باید در هر ساعت پاسخگو باشید. در صورت گزارش خلاف، برچسب حذف می‌شود.
               </div>
             )}
           </div>
@@ -757,13 +763,14 @@ export default function CreateBusinessPage({
                     type="button"
                     aria-label="حذف تصویر"
                     onClick={() => removePhoto(index)}
-                    className="absolute left-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-slate-900/65 text-sm text-white backdrop-blur hover:bg-rose-600"
+                    className="absolute left-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-slate-900/65 text-white backdrop-blur hover:bg-rose-600"
                   >
-                    ×
+                    <TablerIcon name="x" className="h-4 w-4" />
                   </button>
                   {photo.isMain ? (
-                    <span className="absolute inset-x-1 bottom-1 rounded-md bg-brand-600/90 py-1 text-center text-[9px] font-bold text-white backdrop-blur">
-                      ★ تصویر اصلی
+                    <span className="absolute inset-x-1 bottom-1 flex items-center justify-center gap-0.5 rounded-md bg-brand-600/90 py-1 text-center text-[9px] font-bold text-white backdrop-blur">
+                      <TablerIcon name="star" filled className="h-2.5 w-2.5" />
+                      تصویر اصلی
                     </span>
                   ) : (
                     <button
@@ -963,9 +970,9 @@ export default function CreateBusinessPage({
                         type="button"
                         aria-label="حذف تصویر پروانه"
                         onClick={() => patch({ licenseImage: "" })}
-                        className="absolute left-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-slate-900/65 text-sm text-white backdrop-blur hover:bg-rose-600"
+                        className="absolute left-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-slate-900/65 text-white backdrop-blur hover:bg-rose-600"
                       >
-                        ×
+                        <TablerIcon name="x" className="h-4 w-4" />
                       </button>
                     </div>
                   ) : (
@@ -1023,7 +1030,7 @@ export default function CreateBusinessPage({
                     }
                     className="text-brand-500 hover:text-brand-700"
                   >
-                    ×
+                    <TablerIcon name="x" className="h-3 w-3" />
                   </button>
                 </span>
               ))}
@@ -1041,7 +1048,7 @@ export default function CreateBusinessPage({
                     }
                     className="text-amber-500 hover:text-amber-700"
                   >
-                    ×
+                    <TablerIcon name="x" className="h-3 w-3" />
                   </button>
                 </span>
               ))}
@@ -1118,7 +1125,16 @@ export default function CreateBusinessPage({
               </button>
             </div>
             <PreviewRow label="آدرس">{data.address}</PreviewRow>
-            <PreviewRow label="۲۴ ساعته">{data.is24h ? "بله ⚡" : "خیر"}</PreviewRow>
+            <PreviewRow label="۲۴ ساعته">
+              {data.is24h ? (
+                <span className="inline-flex items-center gap-1">
+                  بله
+                  <TablerIcon name="bolt" className="h-3 w-3 text-amber-500" />
+                </span>
+              ) : (
+                "خیر"
+              )}
+            </PreviewRow>
             <PreviewRow label="تلفن فروشگاه">
               {data.shopPhone ? <span dir="ltr">{data.shopPhone}</span> : null}
             </PreviewRow>

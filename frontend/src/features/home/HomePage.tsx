@@ -3,7 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { SvgIcon } from "@/components/ui/svg-icon";
-import { SearchIcon } from "@/components/ui/icons";
+import { SearchIcon, TablerIcon } from "@/components/ui/icons";
+import { cn } from "@/lib/cn";
 import { errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/query";
 import { DEFAULT_DESCRIPTION, absoluteUrl, useSeo } from "@/lib/seo";
@@ -61,8 +62,12 @@ function BusinessCarousel({
     <section className="space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-black text-slate-900">{title}</h2>
-        <Link to={href} className="text-[11px] font-medium text-brand-600">
-          مشاهده همه ←
+        <Link
+          to={href}
+          className="inline-flex items-center gap-1 text-[11px] font-medium text-brand-600"
+        >
+          مشاهده همه
+          <TablerIcon name="arrow-left" className="h-3 w-3" />
         </Link>
       </div>
       {loading ? (
@@ -147,7 +152,7 @@ export function HomePage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 pb-10 pt-4">
+    <main className="mx-auto w-full max-w-5xl px-4 pb-10 pt-4 sm:pt-6">
       <h1 className="sr-only">نومکس | بازار کسب‌وکارها و خدمات محلی بهبهان</h1>
       <section className="space-y-2">
         <form
@@ -170,7 +175,7 @@ export function HomePage() {
               className="shrink-0 px-1.5 text-xs text-slate-400 hover:text-slate-700"
               aria-label="پاک کردن جستجو"
             >
-              ✕
+              <TablerIcon name="x" className="h-4 w-4" />
             </button>
           )}
         </form>
@@ -202,14 +207,18 @@ export function HomePage() {
       <section className="mt-6">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-black text-slate-900">دسته‌بندی‌ها</h2>
-          <Link to="/categories" className="text-[11px] font-medium text-brand-600">
-            مشاهده همه ←
+          <Link
+            to="/categories"
+            className="inline-flex items-center gap-1 text-[11px] font-medium text-brand-600"
+          >
+            مشاهده همه
+            <TablerIcon name="arrow-left" className="h-3 w-3" />
           </Link>
         </div>
 
         {categoriesQuery.isLoading ? (
-          <div className="grid grid-cols-3 gap-2">
-            {[0, 1, 2, 3, 4, 5].map((index) => (
+          <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-5">
+            {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((index) => (
               <div key={index} className="h-24 animate-pulse rounded-2xl bg-slate-100" />
             ))}
           </div>
@@ -226,12 +235,15 @@ export function HomePage() {
             </Button>
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
-            {categories.slice(0, 9).map((category) => (
+          <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-5">
+            {categories.slice(0, 10).map((category, index) => (
               <Link
                 key={category.id}
                 to={`/search?cat=${category.slug}`}
-                className="flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-2 py-3 text-center transition-colors hover:border-brand-300 hover:bg-brand-50/40"
+                className={cn(
+                  "min-h-24 flex-col items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-2 py-3 text-center transition-colors hover:border-brand-300 hover:bg-brand-50/40",
+                  index === 9 ? "hidden lg:flex" : "flex",
+                )}
               >
                 <SvgIcon icon={category.icon} className="h-7 w-7 text-slate-700" />
                 <span className="line-clamp-1 text-xs font-bold text-slate-800">

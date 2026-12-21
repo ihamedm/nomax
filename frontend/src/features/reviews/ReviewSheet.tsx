@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
+import { TablerIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 import { api, errorMessage } from "@/lib/api";
 
@@ -100,12 +101,11 @@ export function ReviewSheet({
                 aria-pressed={rating >= value}
                 onClick={() => setRating(value)}
                 className={
-                  rating >= value
-                    ? "px-1 text-3xl leading-none text-amber-500 transition-transform active:scale-95"
-                    : "px-1 text-3xl leading-none text-slate-300 transition-transform active:scale-95"
+                  "px-1 leading-none transition-transform active:scale-95 " +
+                  (rating >= value ? "text-amber-500" : "text-slate-300")
                 }
               >
-                ★
+                <TablerIcon name="star" filled={rating >= value} className="h-8 w-8" />
               </button>
             ))}
           </div>

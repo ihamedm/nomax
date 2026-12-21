@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
+import { TablerIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { useToast } from "@/components/ui/toast";
@@ -260,7 +261,9 @@ export default function AdminPostsPage() {
           </div>
           <div className="min-w-0">
             <p className="truncate font-bold text-slate-900">
-              {row.pinned_at && <span aria-hidden className="me-1">📌</span>}
+              {row.pinned_at && (
+                <TablerIcon name="pin" className="me-1 inline h-3.5 w-3.5 align-[-2px] text-slate-400" />
+              )}
               {row.title}
             </p>
             <Link

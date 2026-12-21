@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { Spinner } from "@/components/ui/button";
+import { TablerIcon, type TablerIconName } from "@/components/ui/icons";
 import { DataTable, type DataColumn, type PageMeta } from "@/features/admin/data-table";
 import { errorMessage } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -14,50 +15,50 @@ import { shortDateLabel } from "./analytics-utils";
 
 const EVENT_META: Record<
   ActivityType,
-  { label: string; color: string; className: string; icon: string }
+  { label: string; color: string; className: string; icon: TablerIconName }
 > = {
-  search: { label: "جستجو", color: "#10a56f", className: "bg-brand-50 text-brand-700", icon: "🔎" },
+  search: { label: "جستجو", color: "#10a56f", className: "bg-brand-50 text-brand-700", icon: "search" },
   user_registered: {
     label: "ثبت‌نام",
     color: "#7c3aed",
     className: "bg-violet-50 text-violet-700",
-    icon: "👤",
+    icon: "user",
   },
   business_created: {
     label: "ثبت کسب‌وکار",
     color: "#0284c7",
     className: "bg-sky-50 text-sky-700",
-    icon: "🏪",
+    icon: "building-store",
   },
   review_created: {
     label: "ثبت نظر",
     color: "#d97706",
     className: "bg-amber-50 text-amber-700",
-    icon: "★",
+    icon: "star",
   },
   quote_requested: {
     label: "درخواست قیمت",
     color: "#0f766e",
     className: "bg-teal-50 text-teal-700",
-    icon: "⌕",
+    icon: "clipboard-list",
   },
   quote_offer: {
     label: "ارسال پیشنهاد",
     color: "#2563eb",
     className: "bg-blue-50 text-blue-700",
-    icon: "✉",
+    icon: "mail",
   },
   quote_seen: {
     label: "مشاهده استعلام",
     color: "#64748b",
     className: "bg-slate-100 text-slate-600",
-    icon: "👁",
+    icon: "eye",
   },
   quote_chosen: {
     label: "انتخاب پیشنهاد",
     color: "#e11d48",
     className: "bg-rose-50 text-rose-700",
-    icon: "✓",
+    icon: "check",
   },
 };
 
@@ -105,7 +106,7 @@ export function LogsTab() {
     total: item.total,
   }));
   const typeItems = (summary.data?.by_type ?? []).map((item) => ({
-    label: `${EVENT_META[item.type]?.icon ?? "•"} ${EVENT_META[item.type]?.label ?? item.type}`,
+    label: EVENT_META[item.type]?.label ?? item.type,
     value: item.count,
     color: EVENT_META[item.type]?.color ?? "#94a3b8",
   }));
@@ -132,7 +133,7 @@ export function LogsTab() {
               meta?.className ?? "bg-slate-100 text-slate-600",
             )}
           >
-            <span aria-hidden>{meta?.icon ?? "•"}</span>
+            <TablerIcon name={meta?.icon ?? "question-mark"} className="h-3 w-3" />
             {meta?.label ?? row.type}
           </span>
         );

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { TablerIcon } from "@/components/ui/icons";
 import { AdminModal } from "./AdminModal";
 
 function Arrow({ label }: { label?: string }) {
@@ -7,7 +8,7 @@ function Arrow({ label }: { label?: string }) {
     <div className="flex flex-col items-center py-0.5" aria-hidden>
       {label && <span className="mb-0.5 text-[9px] text-slate-400">{label}</span>}
       <span className="h-3 w-px bg-slate-300" />
-      <span className="-mt-1 text-[9px] leading-none text-slate-300">▼</span>
+      <TablerIcon name="chevron-down" className="-mt-1 h-3 w-3 text-slate-300" />
     </div>
   );
 }
@@ -102,7 +103,7 @@ function Decision({
   return (
     <div className="rounded-xl border border-amber-200 bg-amber-50/50 px-3 py-2.5">
       <div className="flex items-center gap-2">
-        <span className="text-[11px] text-amber-500">◆</span>
+        <TablerIcon name="diamond" className="h-3 w-3 text-amber-500" />
         <p className="text-[10px] font-black text-amber-800">تصمیم: {title}</p>
       </div>
       <div className="mt-2 grid gap-1.5 sm:grid-cols-2">{children}</div>
@@ -182,6 +183,7 @@ export function QuoteDispatchHelp({
     <AdminModal
       title="راهنمای ارسال استعلام به کسب‌وکارها"
       className="max-w-5xl"
+      variant="modal"
       onClose={onClose}
     >
       <div className="space-y-4">

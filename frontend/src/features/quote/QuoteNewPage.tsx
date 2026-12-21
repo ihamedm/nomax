@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { SvgIcon } from "@/components/ui/svg-icon";
 import { Button } from "@/components/ui/button";
+import { TablerIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { api, errorMessage, ApiError } from "@/lib/api";
@@ -380,9 +381,10 @@ export default function QuoteNewPage() {
             {activeQuoteId !== null && (
               <Link
                 to={activeQuoteId ? `/quote/mine/${activeQuoteId}` : "/quote/mine"}
-                className="inline-block text-xs font-bold text-brand-600"
+                className="inline-flex items-center gap-1 text-xs font-bold text-brand-600"
               >
-                مشاهده درخواست فعال ←
+                مشاهده درخواست فعال
+                <TablerIcon name="arrow-left" className="h-3.5 w-3.5" />
               </Link>
             )}
           </div>

@@ -4,7 +4,7 @@ import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react
 import { Button, Spinner } from "@/components/ui/button";
 import { ConfirmSheet } from "@/components/ui/confirm-sheet";
 import { RoleBadge } from "@/components/ui/badge";
-import { Icon, MoonIcon, SunIcon } from "@/components/ui/icons";
+import { MoonIcon, SunIcon, TablerIcon, type TablerIconName } from "@/components/ui/icons";
 import { LocationPermissionSheet } from "@/features/location/LocationPermissionSheet";
 import { loginPath, returnPath } from "@/lib/auth-redirect";
 import { cn } from "@/lib/cn";
@@ -13,25 +13,32 @@ import { useApi } from "@/lib/query";
 import { canUseDashboard, isAdmin, useAuth } from "@/stores/auth";
 import { useTheme } from "@/stores/theme";
 
-const NAV = [
-  { to: "/admin", label: "داشبورد", icon: "▦", end: true, superadminOnly: false, permission: null },
-  { to: "/admin/analytics", label: "تحلیل و آمار", icon: "◔", end: false, superadminOnly: false, permission: "stats.read" },
-  { to: "/admin/businesses", label: "کسب‌وکارها", icon: "⌂", end: false, superadminOnly: false, permission: "business.read" },
-  { to: "/admin/reviews", label: "نظرات", icon: "★", end: false, superadminOnly: false, permission: "review.read" },
-  { to: "/admin/quotes", label: "استعلام‌ها", icon: "⌕", end: false, superadminOnly: false, permission: "quote.read" },
-  { to: "/admin/notifications", label: "پیام‌ها و اطلاعیه‌ها", icon: "✉", end: false, superadminOnly: false, permission: "notification.manage" },
-  { to: "/admin/categories", label: "دسته‌بندی‌ها", icon: "☰", end: false, superadminOnly: false, permission: "category.read" },
-  { to: "/admin/tags", label: "برچسب‌ها", icon: "#", end: false, superadminOnly: false, permission: "category.read" },
-  { to: "/admin/ads", label: "بنرها و تبلیغات", icon: "▣", end: false, superadminOnly: false, permission: "ad.manage" },
-  { to: "/admin/posts", label: "اکسپلور و اخبار", icon: "▤", end: false, superadminOnly: false, permission: "post.read" },
-  { to: "/admin/gold-prices", label: "قیمت طلا", icon: "◆", end: false, superadminOnly: false, permission: "post.read" },
-  { to: "/admin/settings", label: "تنظیمات", icon: "⚙", end: false, superadminOnly: false, permission: "admin.settings.manage" },
-  { to: "/admin/files", label: "مدیریت فایل‌ها", icon: "▤", end: false, superadminOnly: false, permission: "storage.manage" },
-  { to: "/admin/data", label: "مدل‌های داده", icon: "⛁", end: false, superadminOnly: true, permission: null },
-  { to: "/admin/backups", label: "پشتیبان‌گیری", icon: "▤", end: false, superadminOnly: true, permission: null },
-  { to: "/admin/cache", label: "کش‌ها", icon: "⚡", end: false, superadminOnly: false, permission: "admin.settings.manage" },
-  { to: "/admin/users", label: "کاربران و دسترسی‌ها", icon: "☷", end: false, superadminOnly: true, permission: null },
-  { to: "/admin/security", label: "امنیت و محدودیت‌ها", icon: "⛨", end: false, superadminOnly: true, permission: null },
+const NAV: Array<{
+  to: string;
+  label: string;
+  icon: TablerIconName;
+  end: boolean;
+  superadminOnly: boolean;
+  permission: string | null;
+}> = [
+  { to: "/admin", label: "داشبورد", icon: "layout-dashboard", end: true, superadminOnly: false, permission: null },
+  { to: "/admin/analytics", label: "تحلیل و آمار", icon: "chart-pie", end: false, superadminOnly: false, permission: "stats.read" },
+  { to: "/admin/businesses", label: "کسب‌وکارها", icon: "building-store", end: false, superadminOnly: false, permission: "business.read" },
+  { to: "/admin/reviews", label: "نظرات", icon: "star", end: false, superadminOnly: false, permission: "review.read" },
+  { to: "/admin/quotes", label: "استعلام‌ها", icon: "clipboard-list", end: false, superadminOnly: false, permission: "quote.read" },
+  { to: "/admin/notifications", label: "پیام‌ها و اطلاعیه‌ها", icon: "mail", end: false, superadminOnly: false, permission: "notification.manage" },
+  { to: "/admin/categories", label: "دسته‌بندی‌ها", icon: "category", end: false, superadminOnly: false, permission: "category.read" },
+  { to: "/admin/tags", label: "برچسب‌ها", icon: "tag", end: false, superadminOnly: false, permission: "category.read" },
+  { to: "/admin/ads", label: "بنرها و تبلیغات", icon: "ad-2", end: false, superadminOnly: false, permission: "ad.manage" },
+  { to: "/admin/posts", label: "اکسپلور و اخبار", icon: "news", end: false, superadminOnly: false, permission: "post.read" },
+  { to: "/admin/gold-prices", label: "قیمت طلا", icon: "diamond", end: false, superadminOnly: false, permission: "post.read" },
+  { to: "/admin/settings", label: "تنظیمات", icon: "settings", end: false, superadminOnly: false, permission: "admin.settings.manage" },
+  { to: "/admin/files", label: "مدیریت فایل‌ها", icon: "folder", end: false, superadminOnly: false, permission: "storage.manage" },
+  { to: "/admin/data", label: "مدل‌های داده", icon: "database", end: false, superadminOnly: true, permission: null },
+  { to: "/admin/backups", label: "پشتیبان‌گیری", icon: "archive", end: false, superadminOnly: true, permission: null },
+  { to: "/admin/cache", label: "کش‌ها", icon: "bolt", end: false, superadminOnly: false, permission: "admin.settings.manage" },
+  { to: "/admin/users", label: "کاربران و دسترسی‌ها", icon: "users", end: false, superadminOnly: true, permission: null },
+  { to: "/admin/security", label: "امنیت و محدودیت‌ها", icon: "shield-lock", end: false, superadminOnly: true, permission: null },
 ];
 
 export function AdminLayout() {
@@ -146,9 +153,7 @@ export function AdminLayout() {
             aria-label="بستن منو"
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-50 lg:hidden"
           >
-            <Icon className="h-4 w-4">
-              <path d="M6 6l12 12M18 6 6 18" />
-            </Icon>
+            <TablerIcon name="x" className="h-4 w-4" />
           </button>
         </div>
 
@@ -175,9 +180,7 @@ export function AdminLayout() {
                   )
                 }
               >
-                <span className="w-4 text-center text-sm" aria-hidden>
-                  {item.icon}
-                </span>
+                <TablerIcon name={item.icon} className="h-4 w-4 shrink-0" />
                 {item.label}
                 {pending > 0 && (
                   <span className="ms-auto rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
@@ -203,9 +206,7 @@ export function AdminLayout() {
                 aria-controls="admin-nav"
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 lg:hidden"
               >
-                <Icon className="h-5 w-5">
-                  <path d="M4 6h16M4 12h16M4 18h16" />
-                </Icon>
+                <TablerIcon name="menu-2" className="h-5 w-5" />
               </button>
             )}
             <div className="min-w-0">
@@ -250,10 +251,7 @@ export function AdminLayout() {
                 }
                 className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
               >
-                <Icon className="h-4 w-4">
-                  <circle cx="12" cy="8" r="3.5" />
-                  <path d="M5 20a7 7 0 0 1 14 0" />
-                </Icon>
+                <TablerIcon name="user" className="h-4 w-4" />
                 {attentionCount > 0 && (
                   <span className="absolute -left-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-bold leading-none text-white">
                     {attentionCount > 99 ? "۹۹+" : fa(attentionCount)}

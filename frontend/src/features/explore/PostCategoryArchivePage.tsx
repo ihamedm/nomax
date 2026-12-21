@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 
 import { Spinner } from "@/components/ui/button";
+import { TablerIcon } from "@/components/ui/icons";
 import { errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/query";
 import { useSeo } from "@/lib/seo";
@@ -42,7 +43,7 @@ export function PostCategoryArchivePage() {
   if (category.error || !category.data) {
     return (
       <main className="mx-auto w-full max-w-3xl px-4 py-10 text-center">
-        <p className="text-4xl">🗂</p>
+        <TablerIcon name="folder" className="mx-auto h-10 w-10 text-slate-300" />
         <h1 className="mt-3 text-lg font-black text-slate-900">دسته پیدا نشد</h1>
         <p className="mt-2 text-sm text-slate-500">
           {category.error ? errorMessage(category.error) : "این دسته وجود ندارد."}
@@ -58,8 +59,8 @@ export function PostCategoryArchivePage() {
   const posts = feed.data?.items ?? [];
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 pb-10 pt-4">
-      <section className="relative mb-4 overflow-hidden rounded-2xl bg-gradient-to-br from-brand-700 via-slate-900 to-slate-800 p-5 text-white">
+    <main className="mx-auto w-full max-w-6xl px-4 pb-10 pt-4 sm:pt-6">
+      <section className="relative mb-4 overflow-hidden rounded-2xl bg-gradient-to-br from-brand-700 via-slate-900 to-slate-800 p-5 text-white sm:p-6">
         {data.image_url && (
           <img
             src={data.image_url}
@@ -71,10 +72,10 @@ export function PostCategoryArchivePage() {
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/20" />
         )}
         <div className="relative">
-          <p className="text-[10px] font-bold text-white/70">آرشیو دسته‌بندی</p>
-          <h1 className="mt-1 text-xl font-black">{data.name}</h1>
+          <p className="text-[10px] font-bold text-white/70 sm:text-xs">آرشیو دسته‌بندی</p>
+          <h1 className="mt-1 text-xl font-black sm:text-2xl">{data.name}</h1>
           {data.description && (
-            <p className="mt-2 max-w-2xl text-xs leading-6 text-white/85">
+            <p className="mt-2 max-w-2xl text-xs leading-6 text-white/85 sm:text-sm">
               {data.description}
             </p>
           )}
@@ -98,7 +99,7 @@ export function PostCategoryArchivePage() {
           هنوز پستی در این دسته منتشر نشده است.
         </p>
       ) : (
-        <div className="grid auto-rows-[10rem] grid-flow-row-dense grid-cols-2 gap-3 sm:auto-rows-[12rem] sm:grid-cols-3">
+        <div className="grid auto-rows-[10rem] grid-flow-row-dense grid-cols-2 gap-3 sm:auto-rows-[12rem] sm:grid-cols-3 lg:grid-cols-4 lg:gap-4">
           {posts.map((post) => (
             <PostTile key={post.id} post={post} />
           ))}

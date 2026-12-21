@@ -2,6 +2,46 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 
+import TABLER_PATHS from "./tabler-icons.json";
+
+export type TablerIconName = keyof typeof TABLER_PATHS;
+
+const TABLER_WRAPPER =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"' +
+  ' stroke-linecap="round" stroke-linejoin="round">';
+
+/** Full SVG markup for a Tabler icon, for stored/legacy string icon fields. */
+export function tablerIconSvg(name: TablerIconName): string {
+  return `${TABLER_WRAPPER}${TABLER_PATHS[name]}</svg>`;
+}
+
+/** Shared line-icon set (Tabler paths) used across the app. */
+export function TablerIcon({
+  name,
+  className,
+  filled,
+}: {
+  name: TablerIconName;
+  className?: string;
+  /** Fill the outline, for active stars/hearts/bookmarks. */
+  filled?: boolean;
+}) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={cn("h-5 w-5 shrink-0", filled && "[&_path]:fill-current", className)}
+      aria-hidden
+      dangerouslySetInnerHTML={{ __html: TABLER_PATHS[name] }}
+    />
+  );
+}
+
+/** Base for one-off icons that are not part of the shared set yet. */
 export function Icon({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <svg
@@ -20,44 +60,21 @@ export function Icon({ children, className }: { children: ReactNode; className?:
 }
 
 export function SearchIcon({ className }: { className?: string }) {
-  return (
-    <Icon className={className}>
-      <circle cx="11" cy="11" r="7" />
-      <path d="m20 20-3.5-3.5" />
-    </Icon>
-  );
+  return <TablerIcon name="search" className={className} />;
 }
 
 export function FilterIcon({ className }: { className?: string }) {
-  return (
-    <Icon className={className}>
-      <path d="M3 5h18l-7 8v5l-4 2v-7Z" />
-    </Icon>
-  );
+  return <TablerIcon name="filter" className={className} />;
 }
 
 export function LocationIcon({ className }: { className?: string }) {
-  return (
-    <Icon className={className}>
-      <path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z" />
-      <circle cx="12" cy="11" r="2.2" />
-    </Icon>
-  );
+  return <TablerIcon name="map-pin" className={className} />;
 }
 
 export function SunIcon({ className }: { className?: string }) {
-  return (
-    <Icon className={className}>
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-    </Icon>
-  );
+  return <TablerIcon name="sun" className={className} />;
 }
 
 export function MoonIcon({ className }: { className?: string }) {
-  return (
-    <Icon className={className}>
-      <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
-    </Icon>
-  );
+  return <TablerIcon name="moon" className={className} />;
 }

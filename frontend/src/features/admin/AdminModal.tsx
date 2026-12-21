@@ -7,9 +7,18 @@ interface AdminModalProps {
   onClose: () => void;
   children: ReactNode;
   className?: string;
+  /** Use "modal" for wide content that stays a centered dialog on desktop. */
+  variant?: "drawer" | "modal";
 }
 
-export function AdminModal({ title, onClose, children, className }: AdminModalProps) {
+export function AdminModal({
+  title,
+  onClose,
+  children,
+  className,
+  variant = "drawer",
+}: AdminModalProps) {
+  const drawer = variant === "drawer";
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -24,7 +33,15 @@ export function AdminModal({ title, onClose, children, className }: AdminModalPr
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal>
+    <div
+      className={cn(
+        "fixed inset-0 z-40 flex items-end justify-center",
+        // RTL: flex-end places the desktop drawer on the left edge.
+        drawer ? "sm:items-stretch sm:justify-end" : "sm:items-center sm:p-4",
+      )}
+      role="dialog"
+      aria-modal
+    >
       <button
         type="button"
         aria-label="بستن"
@@ -33,7 +50,8 @@ export function AdminModal({ title, onClose, children, className }: AdminModalPr
       />
       <div
         className={cn(
-          "relative flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl",
+          "relative flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl",
+          drawer ? "sm:h-full sm:max-h-none sm:rounded-none sm:rounded-r-2xl" : "sm:rounded-2xl",
           className,
         )}
       >

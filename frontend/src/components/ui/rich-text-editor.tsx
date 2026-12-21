@@ -4,6 +4,7 @@ import StarterKit from "@tiptap/starter-kit";
 import TextAlign from "@tiptap/extension-text-align";
 import { Placeholder } from "@tiptap/extensions";
 
+import { TablerIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 
 interface RichTextEditorProps {
@@ -165,27 +166,27 @@ export function RichTextEditor({ value, onChange, placeholder }: RichTextEditorP
           active={editor.isActive("bulletList")}
           onClick={() => editor.chain().focus().toggleBulletList().run()}
         >
-          ••
+          <TablerIcon name="list" className="h-4 w-4" />
         </ToolButton>
         <ToolButton
           title="فهرست شماره‌دار"
           active={editor.isActive("orderedList")}
           onClick={() => editor.chain().focus().toggleOrderedList().run()}
         >
-          1.
+          <TablerIcon name="list-numbers" className="h-4 w-4" />
         </ToolButton>
         <ToolButton
           title="پیوند"
           active={editor.isActive("link")}
           onClick={setLink}
         >
-          🔗
+          <TablerIcon name="link" className="h-4 w-4" />
         </ToolButton>
         <ToolButton
           title="حذف قالب‌بندی"
           onClick={() => editor.chain().focus().clearNodes().unsetAllMarks().run()}
         >
-          ✕
+          <TablerIcon name="x" className="h-4 w-4" />
         </ToolButton>
       </div>
 

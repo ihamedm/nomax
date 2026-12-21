@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { TablerIcon } from "@/components/ui/icons";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatJalali, formatRelative } from "@/lib/jalali";
@@ -25,11 +26,14 @@ function ChangeBadge({ item }: { item: GoldItemData }) {
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold tabular-nums",
+        "inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold tabular-nums sm:text-[10px]",
         tone,
       )}
     >
-      <span aria-hidden>{up ? "▲" : down ? "▼" : "—"}</span>
+      <TablerIcon
+        name={up ? "trending-up" : down ? "trending-down" : "minus"}
+        className="h-2.5 w-2.5"
+      />
       {item.change_percent !== null ? changePercent(item.change_percent) : goldPrice(item.change)}
     </span>
   );
@@ -154,23 +158,23 @@ export function GoldPriceTile() {
         className="col-span-1 col-start-2 relative flex flex-col justify-between overflow-hidden rounded-2xl border border-amber-200 bg-amber-50 p-3 text-right text-slate-900 shadow-sm transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 active:scale-[0.995] sm:col-start-auto sm:justify-center"
       >
         <div className="flex w-full items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2 py-0.5 text-[9px] font-bold text-amber-700 ring-1 ring-amber-200">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2 py-0.5 text-[9px] font-bold text-amber-700 ring-1 ring-amber-200 sm:text-[10px]">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />
             طلای بهبهان
           </span>
           {updated && (
-            <span className="shrink-0 text-[8.5px] text-slate-500">{updated}</span>
+            <span className="shrink-0 text-[8.5px] text-slate-500 sm:text-[9.5px]">{updated}</span>
           )}
         </div>
 
         <div className="mt-1 min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <p className="truncate text-[9px] text-slate-500">
+            <p className="truncate text-[9px] text-slate-500 sm:text-[10px]">
               {headline?.label ?? "طلای ۱۸ عیار (گرم)"}
             </p>
             {headline && <ChangeBadge item={headline} />}
           </div>
-          <p className="mt-1.5 text-[22px] font-black leading-none tabular-nums text-slate-900">
+          <p className="mt-1.5 text-[22px] font-black leading-none tabular-nums text-slate-900 sm:text-2xl">
             {goldPrice(headline?.price)}
           </p>
         </div>
@@ -178,7 +182,7 @@ export function GoldPriceTile() {
         {coin && (
           <div className="mt-1 flex items-end justify-between gap-2 border-t border-amber-300 pt-1">
             <div className="min-w-0">
-              <p className="truncate text-[8.5px] text-slate-500">{coin.label}</p>
+              <p className="truncate text-[8.5px] text-slate-500 sm:text-[9.5px]">{coin.label}</p>
               <p className="mt-0.5 text-sm font-black leading-none tabular-nums text-slate-900">
                 {goldPrice(coin.price)}
               </p>

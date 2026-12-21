@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { SvgIcon } from "@/components/ui/svg-icon";
 import { Button, Spinner } from "@/components/ui/button";
-import { SearchIcon } from "@/components/ui/icons";
+import { SearchIcon, TablerIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
 import { errorMessage } from "@/lib/api";
@@ -78,7 +78,7 @@ function PickedMark({ picked }: { picked: boolean }) {
       )}
       aria-hidden
     >
-      ✓
+      <TablerIcon name="check" className="h-3.5 w-3.5" />
     </span>
   );
 }
@@ -256,7 +256,7 @@ export function CategoryPickerSheet({
               onClick={() => setQuery("")}
               className="absolute left-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
             >
-              ×
+              <TablerIcon name="x" className="h-4 w-4" />
             </button>
           )}
         </div>
@@ -298,7 +298,7 @@ export function CategoryPickerSheet({
                       className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-right hover:bg-slate-50"
                     >
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-lg">
-                        <SvgIcon icon={category.icon} fallback="🏷️" className="h-5 w-5" />
+                        <SvgIcon icon={category.icon} fallbackIcon="tag" className="h-5 w-5" />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-bold text-slate-900">
@@ -336,7 +336,7 @@ export function CategoryPickerSheet({
                       )}
                     >
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-base">
-                        <SvgIcon icon={subcategory.icon} fallback="•" className="h-5 w-5" />
+                        <SvgIcon icon={subcategory.icon} fallbackIcon="circle-dot" className="h-5 w-5" />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-slate-800">
@@ -361,7 +361,7 @@ export function CategoryPickerSheet({
 
               {searchHitCount === 0 && (
                 <div className="py-16 text-center">
-                  <p className="text-2xl">🔍</p>
+                  <TablerIcon name="search" className="mx-auto h-8 w-8 text-slate-300" />
                   <p className="mt-2 text-sm font-bold text-slate-800">دسته‌ای پیدا نشد</p>
                   <p className="mt-1 text-[11px] text-slate-400">
                     {categoriesOnly
@@ -388,7 +388,7 @@ export function CategoryPickerSheet({
                   )}
                 >
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-lg">
-                    <SvgIcon icon={category.icon} fallback="🏷️" className="h-5 w-5" />
+                    <SvgIcon icon={category.icon} fallbackIcon="tag" className="h-5 w-5" />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold text-slate-900">
@@ -476,7 +476,7 @@ export function CategoryPickerSheet({
                 )}
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-base">
-                  <SvgIcon icon={subcategory.icon} fallback="•" className="h-5 w-5" />
+                  <SvgIcon icon={subcategory.icon} fallbackIcon="circle-dot" className="h-5 w-5" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-slate-800">

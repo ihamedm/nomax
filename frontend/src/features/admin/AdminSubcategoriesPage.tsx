@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button, Spinner } from "@/components/ui/button";
+import { TablerIcon, tablerIconSvg } from "@/components/ui/icons";
 import { ConfirmSheet } from "@/components/ui/confirm-sheet";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
@@ -37,7 +38,7 @@ interface CategoryRow {
   subcategories: SubcategoryRow[];
 }
 
-const EMPTY_SUB = { name: "", slug: "", icon: "❓", sort_order: 0 };
+const EMPTY_SUB = { name: "", slug: "", icon: tablerIconSvg("question-mark"), sort_order: 0 };
 
 type ConfirmAction =
   | { kind: "delete"; subcategory: SubcategoryRow }
@@ -366,9 +367,10 @@ export default function AdminSubcategoriesPage() {
         <div>
           <Link
             to="/admin/categories"
-            className="text-xs font-medium text-brand-700 hover:underline"
+            className="inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline"
           >
-            ← بازگشت به دسته‌بندی‌ها
+            <TablerIcon name="arrow-right" className="h-3.5 w-3.5" />
+            بازگشت به دسته‌بندی‌ها
           </Link>
           <h1 className="mt-1 text-lg font-black text-slate-900">
             <SvgIcon icon={category.icon} className="h-4 w-4" /> زیردسته‌های {category.name}
@@ -527,7 +529,7 @@ export default function AdminSubcategoriesPage() {
                         title={isVisible ? "نمایش در فرم" : "فقط جستجو"}
                         className="rounded-full px-0.5 leading-none transition-opacity hover:opacity-70 disabled:opacity-50"
                       >
-                        {isVisible ? "👁" : "⌕"}
+                        <TablerIcon name={isVisible ? "eye" : "eye-off"} className="h-3.5 w-3.5" />
                       </button>
                       <span className="font-medium">{tag}</span>
                       <button
@@ -538,7 +540,7 @@ export default function AdminSubcategoriesPage() {
                         title={`حذف ${tag}`}
                         className="flex h-5 w-5 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
                       >
-                        ×
+                        <TablerIcon name="x" className="h-3 w-3" />
                       </button>
                     </div>
                   );
@@ -547,9 +549,11 @@ export default function AdminSubcategoriesPage() {
             )}
 
             <p className="text-[11px] leading-5 text-slate-500">
-              👁 برچسب‌هایی که در فرم افزودن کسب‌وکار دیده می‌شوند؛ ⌕ برچسب‌هایی که
-              فقط برای جستجو به کسب‌وکار وصل می‌شوند. حداکثر {MAX_VISIBLE_TAGS} برچسب
-              را می‌توانید نمایش دهید.
+              <TablerIcon name="eye" className="me-1 inline h-3.5 w-3.5 align-[-2px]" />
+              برچسب‌هایی که در فرم افزودن کسب‌وکار دیده می‌شوند؛
+              <TablerIcon name="eye-off" className="mx-1 inline h-3.5 w-3.5 align-[-2px]" />
+              برچسب‌هایی که فقط برای جستجو به کسب‌وکار وصل می‌شوند. حداکثر {MAX_VISIBLE_TAGS}{" "}
+              برچسب را می‌توانید نمایش دهید.
             </p>
           </div>
         )}
